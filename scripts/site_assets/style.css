@@ -158,6 +158,8 @@ figcaption { font-size: 12px; color: var(--text-2); margin-top: 6px; }
      scripting the button is not shown and the links simply stack. */
   header.site .wrap { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding-top: 10px; padding-bottom: 10px; }
   main.wrap { padding-top: 28px; }
+  .brand { font-size: 15px; }
+  .brand .long { display: none; }
   nav { grid-column: 1 / -1; flex-direction: column; gap: 0; font-size: 16px; }
   nav a { padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, 0.18); }
   nav a:first-child { margin-top: 10px; }
