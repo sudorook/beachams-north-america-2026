@@ -51,7 +51,7 @@ REQUESTS = [
     ("fedreg_actions.json", export_url(
         "/species@id,sid;"
         "/species/fedreg_publication@id,pub_id,pub_date,pub_page,pub_type,"
-        "action_type,action_option,pub_title,url",
+        "action_type,action_option,pub_title",  # `url` is marked not exportable
         sort="/species@id;/species/fedreg_publication@pub_date"), True),
     # FWS photographs, with source and date.
     ("images.json", export_url(
