@@ -463,9 +463,12 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
             items = []
             for d, pub_type, kind, opt, cit, url in rules:
                 kind = f"Withdrawal ({kind.lower()})" if pub_type == "Withdrawal" else kind
+                doc = docs.get(cite_key(cit) or (0, 0))
+                # ECOS builds its link from the citation, and a few of its page
+                # numbers are wrong; the Federal Register record's own PDF is safer.
+                url = (doc or {}).get("pdf_url") or url
                 item = (f"<li>{e(d or '')}: {e(kind)}{' (' + e(opt) + ')' if opt else ''}, "
                         + (f'<a href="{e(url)}">{e(cit or "rule")}</a>' if url else e(cit or "")))
-                doc = docs.get(cite_key(cit) or (0, 0))
                 if doc and doc["abstract"]:
                     item += (f"<details><summary>The rule's summary</summary>"
                              f"<blockquote>{e(tidy(doc['abstract']))}</blockquote>"

@@ -183,6 +183,11 @@ def main() -> int:
     if args.recheck:
         with store.con:
             store.con.execute("DELETE FROM link_check WHERE status IS NULL OR status >= 400")
+    # Forget links the site no longer contains.
+    with store.con:
+        store.con.executemany("DELETE FROM link_check WHERE url = ?", [
+            (u,) for (u,) in store.con.execute("SELECT url FROM link_check").fetchall()
+            if u not in urls])
     known = {u for (u,) in store.con.execute("SELECT url FROM link_check")}
     by_host: dict[str, list[str]] = {}
     for url in sorted(urls - known):
