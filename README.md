@@ -1,10 +1,14 @@
-# Beacham's Guide 25 Years On
+# Beacham's Guide to the Endangered Species of North America, 25 Years On
 
 View the status of all the species listed in *Beacham's Guide to the Endangered
 Species of North America* (Gale, 2001) and compare to their current status.
 
 The guide covers species classified as Endangered or Threatened by the U.S.
 Fish and Wildlife Service (FWS) before April 2000.
+
+This covers the North American guide only. The publisher's separate
+international set, *Beacham's Guide to International Endangered Species*, is
+out of scope.
 
 ## Setup
 

@@ -74,7 +74,7 @@ def page(title: str, body: str, depth: int = 0, active: str = "") -> str:
 <link rel="stylesheet" href="{up}style.css">
 </head><body>
 <header class="site"><div class="wrap">
-<a class="brand" href="{up}index.html">Beacham's Guide, 25 years on</a>
+<a class="brand" href="{up}index.html">Beacham's North America Guide, 25 years on</a>
 <nav>{nav}</nav></div></header>
 <main class="wrap">
 {body}
@@ -268,8 +268,8 @@ def build_index(con: sqlite3.Connection) -> str:
         f'<tr><td><a href="species/{v}-{p}.html">{e(name)}</a></td><td>{e(now or "")}</td></tr>'
         for name, now, v, p in restructured)
 
-    return page("Beacham's Guide, 25 years on", f"""
-<h1>What became of the species in Beacham's Guide?</h1>
+    return page("Beacham's Guide to the Endangered Species of North America, 25 years on", f"""
+<h1>What became of the species in Beacham's Guide to the Endangered Species of North America?</h1>
 <p class="lede"><i>Beacham's Guide to the Endangered Species of North America</i> (2001)
 described every species listed as Endangered or Threatened under the U.S. Endangered Species
 Act before April 2000. This report follows each of them to the present, using the legal
