@@ -28,6 +28,7 @@ copyrighted and are not part of this repository.
     python3 scripts/fetch_fedreg.py    # Federal Register summaries and rule texts (1994 on)
     python3 scripts/explain_outcomes.py  # quote each status change's reason from its rule
     python3 scripts/fetch_reviews.py   # latest five-year review PDFs -> data/reviews/ (about 1 GB)
+    python3 scripts/read_reviews.py    # read each review's status recommendation
     python3 scripts/describe_reviews.py  # citation record -> sources/five_year_reviews.csv
     python3 scripts/build_site.py      # static report site -> site/index.html
     python3 scripts/check_links.py     # request every external link in the site (slow, resumable)
@@ -53,6 +54,9 @@ Everything goes into `data/beacham.sqlite`.
 - Reasons for status changes are quoted from the final rule in the Federal
   Register (summary from the Federal Register API, text from govinfo.gov),
   with the citation. Nothing is paraphrased.
+- Five-year review recommendations are a second measure, reported apart from
+  legal status. They are read from the review documents, with the wording
+  shown, and recorded as not determined where the document is unclear.
 - Photographs come from Wikimedia Commons or, where credited to a federal
   agency, ECOS. The guide's photographs are not used.
 

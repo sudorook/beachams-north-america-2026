@@ -291,6 +291,7 @@ foreign, by listing date. Population segments drawn after 2000 that kept an olde
 date count as listed before 2000.</p>
 {fig5}</section>
 
+{review_section(con)}
 <section><h2>Listings that were redrawn</h2>
 <p>For {len(restructured)} species the 2000 listing was later divided into new population
 segments, so there is no like-for-like comparison. They are left out of the figures above.</p>
@@ -355,6 +356,54 @@ An account covering several listed populations shows each status.</p>
 """, active="species.html")
 
 
+# Latest five-year review per entity, with the recommendation read from it.
+LATEST_REVIEW = """
+SELECT d.entity_id, d.url, max(d.doc_date) AS doc_date, r.recommendation, r.delist_reason,
+       r.method, r.evidence, r.note
+FROM ecos_document d LEFT JOIN review_recommendation r ON r.url = d.url
+WHERE d.doc_type = 'Five Year Review' AND d.url IS NOT NULL GROUP BY d.entity_id
+"""
+
+
+def review_section(con: sqlite3.Connection) -> str:
+    """Summary-page section: what the latest reviews of unchanged entities recommend."""
+    if not has_table(con, "review_recommendation"):
+        return ""
+    rows = con.execute(
+        f"SELECT coalesce(l.recommendation, 'No five-year review on file'), count(*) "
+        f"FROM ({HEADLINE}) b LEFT JOIN ({LATEST_REVIEW}) l USING (entity_id) "
+        f"WHERE b.outcome = 'unchanged' GROUP BY 1 ORDER BY 2 DESC").fetchall()
+    total = sum(n for _, n in rows)
+    pending = con.execute(
+        f"SELECT be.volume, be.printed_page, e.common_name, e.scientific_name, c.status_now, "
+        f"l.recommendation, l.delist_reason, l.doc_date "
+        f"FROM ({HEADLINE}) b JOIN cohort_entity c USING (entity_id) "
+        f"JOIN ecos_entity e USING (entity_id) JOIN book_entry be ON be.id = c.book_id "
+        f"JOIN ({LATEST_REVIEW}) l USING (entity_id) WHERE b.outcome = 'unchanged' "
+        f"AND l.recommendation IN ('Delist', 'Downlist to threatened', 'Uplist to endangered') "
+        f"GROUP BY c.entity_id ORDER BY l.recommendation, l.doc_date").fetchall()
+    pending_rows = "".join(
+        f'<tr><td><a href="species/{v}-{pg}.html">{e(common or sci)}</a></td><td>{e(now or "")}</td>'
+        f"<td>{e(rec)}{' (' + e(why) + ')' if why else ''}</td><td>{e(date or '')}</td></tr>"
+        for v, pg, common, sci, now, rec, why, date in pending)
+    return f"""
+<section><h2>What the latest five-year reviews recommend</h2>
+<p>A second, separate measure. Every five years the agency reviews each listed species and
+recommends keeping, changing or removing its status. A recommendation changes nothing by itself;
+that takes a rule. These are the recommendations of the latest review for the {total:,} entities
+whose status has not changed since April 2000, read from the review documents.</p>
+{table(["Recommendation in latest review", "Entities", "Share"],
+       [[rec, n, pct(n, total)] for rec, n in rows])}
+<h3>Recommended changes not yet made</h3>
+<p>{len(pending)} entities are still listed as they were in 2000 although their latest review
+recommends a change.</p>
+<table><thead><tr><th>Entity</th><th>Status today</th><th>Recommendation</th><th>Review dated</th>
+</tr></thead><tbody>{pending_rows}</tbody></table>
+<p class="src">"Not determined" means the recommendation could not be read reliably from the
+document; see methods.</p>
+</section>"""
+
+
 def tidy(text: str) -> str:
     """Typewriter conventions of the Federal Register's plain text, as characters."""
     text = re.sub(r"\[([a-zA-Z]+)\]", lambda m: unescape(f"&{m.group(1)};")
@@ -377,6 +426,18 @@ def cite_key(citation: str | None) -> tuple[int, int] | None:
     return None
 
 
+def review_reading(rec: tuple) -> str:
+    """The recommendation read from a five-year review, with the words it rests on."""
+    name, why, evidence, note = rec
+    if name == "Not determined":
+        return f"<br>Recommendation: not determined ({e(note or 'not found')})."
+    out = f"<br>Recommendation: <b>{e(name)}{' (' + e(why) + ')' if why else ''}</b>."
+    if evidence:
+        out += (f"<details><summary>As printed in the review</summary>"
+                f"<blockquote class=\"form\">{e(evidence)}</blockquote></details>")
+    return out
+
+
 def rule_source(doc: dict) -> str:
     """Citation line for a Federal Register document, linking the govinfo copies."""
     links = [f'<a href="{e(doc[k])}">{label}</a>'
@@ -397,6 +458,9 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
     reviews = {url: (author, office, pages) for url, author, office, pages in con.execute(
         "SELECT url, author, lead_office, pages FROM review_source")
     } if has_table(con, "review_source") else {}
+    recs = {url: (rec, why, evidence, note) for url, rec, why, evidence, note in con.execute(
+        "SELECT url, recommendation, delist_reason, evidence, note FROM review_recommendation")
+    } if has_table(con, "review_recommendation") else {}
     excerpts: dict[int, list[tuple[str, int]]] = {}
     if has_table(con, "outcome_excerpt"):
         for entity_id, text, cut in con.execute(
@@ -514,7 +578,9 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
                 documents.append(
                     f'<li>Latest {e(doc_type.lower())}: {e(by)}{e(date or "undated")}. '
                     f'<a href="{e((url or "").replace(" ", "%20"))}">{e(title or doc_type)}</a>'
-                    + (f". {src[2]} pp." if src and src[2] else "") + "</li>")
+                    + (f". {src[2]} pp." if src and src[2] else "")
+                    + (review_reading(recs[url]) if doc_type == "Five Year Review" and url in recs
+                       else "") + "</li>")
 
         match = con.execute(
             "SELECT group_concat(DISTINCT method), group_concat(DISTINCT note) FROM book_ecos "
@@ -612,6 +678,28 @@ def build_methods(con: sqlite3.Connection) -> str:
             f"lead office as printed in the review ({offices} state one), date and title. The "
             f"full list, with the address and SHA-256 checksum of every file, is "
             f'<a href="five_year_reviews.csv">five_year_reviews.csv</a>.</p>')
+    if has_table(con, "review_recommendation"):
+        counts = con.execute(
+            "SELECT recommendation, sum(method = 'form'), sum(method = 'statement'), count(*) "
+            "FROM review_recommendation GROUP BY 1 ORDER BY 4 DESC").fetchall()
+        why_not = con.execute(
+            "SELECT note, count(*) FROM review_recommendation WHERE recommendation = "
+            "'Not determined' GROUP BY 1 ORDER BY 2 DESC").fetchall()
+        reviews_html += (
+            "<p>The recommendation is read by <code>scripts/read_reviews.py</code> in one of two "
+            "ways. Most reviews end with a form listing the options with the chosen one marked; "
+            "the marked option is taken. Others state the result in a sentence of their "
+            "conclusion, such as “we conclude that the species remains an endangered species”. "
+            "Where neither can be read with confidence the review is recorded as not determined, "
+            "not guessed. Each species page shows the words the reading rests on. Every reading "
+            "other than “no change” was checked by eye against those words; the “no change” "
+            "readings were sampled.</p>"
+            + table(["Recommendation", "Read from form", "Read from statement", "Reviews"],
+                    [list(r) for r in counts])
+            + "<p>Not determined, by reason:</p>"
+            + table(["Reason", "Reviews"], [list(r) for r in why_not])
+            + "<p>The summary page counts entities, not documents; one review can cover several "
+            "entities. A recommendation is the reviewing office's; it is not a decision.</p>")
     links_html = ""
     if has_table(con, "link_check"):
         rows = con.execute(
