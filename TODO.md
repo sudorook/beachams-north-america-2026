@@ -74,10 +74,7 @@
     so far run only with `--dry-run`. Still to do: create the GitHub
     repository, add the remote, push `master`, publish, enable Pages.
 
-14. Check the mobile menu and title on a real phone. They were tested only
-    in headless Firefox with one font; the title wraps at 320 pixels there.
-
-15. Make the analysis reproducible from a clone: checksums for the six
+14. Make the analysis reproducible from a clone: checksums for the six
     volume PDFs, an archived copy of the ECOS snapshot, a pinned nixpkgs, a
     tracked list of the chosen images, and one script that runs every step.
 
