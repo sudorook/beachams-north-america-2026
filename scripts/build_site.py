@@ -394,6 +394,9 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
         cur = con.execute("SELECT * FROM fedreg_doc WHERE document_number IS NOT NULL")
         cols = [c[0] for c in cur.description]
         docs = {(r[0], r[1]): dict(zip(cols, r)) for r in cur}
+    reviews = {url: (author, office, pages) for url, author, office, pages in con.execute(
+        "SELECT url, author, lead_office, pages FROM review_source")
+    } if has_table(con, "review_source") else {}
     excerpts: dict[int, list[tuple[str, int]]] = {}
     if has_table(con, "outcome_excerpt"):
         for entity_id, text, cut in con.execute(
@@ -506,9 +509,12 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
                 "AND doc_type IN ('Five Year Review', 'Recovery Plan') GROUP BY doc_type",
                 (entity_id,)
             ):
+                src = reviews.get(url)
+                by = (f"{src[0]}{', ' + src[1] if src[1] else ''}. " if src else "")
                 documents.append(
-                    f'<li>Latest {e(doc_type.lower())} ({e(date or "undated")}): '
-                    f'<a href="{e((url or "").replace(" ", "%20"))}">{e(title or doc_type)}</a></li>')
+                    f'<li>Latest {e(doc_type.lower())}: {e(by)}{e(date or "undated")}. '
+                    f'<a href="{e((url or "").replace(" ", "%20"))}">{e(title or doc_type)}</a>'
+                    + (f". {src[2]} pp." if src and src[2] else "") + "</li>")
 
         match = con.execute(
             "SELECT group_concat(DISTINCT method), group_concat(DISTINCT note) FROM book_ecos "
@@ -594,6 +600,18 @@ def build_methods(con: sqlite3.Connection) -> str:
     if has_table(con, "outcome_excerpt"):
         why["excerpted"] = con.execute(
             "SELECT count(DISTINCT entity_id) FROM outcome_excerpt").fetchone()[0]
+    reviews_html = ""
+    if has_table(con, "review_source"):
+        n, text, offices, day = con.execute(
+            "SELECT count(*), sum(has_text), count(lead_office), max(retrieved) "
+            "FROM review_source").fetchone()
+        reviews_html = (
+            f"<h2>Five-year reviews</h2><p>The latest five-year review for each entity was "
+            f"downloaded from the address ECOS gives ({n} documents, retrieved by {day}). "
+            f"{text} have a text layer; the other {n - text} are scans. Each is cited by agency, "
+            f"lead office as printed in the review ({offices} state one), date and title. The "
+            f"full list, with the address and SHA-256 checksum of every file, is "
+            f'<a href="five_year_reviews.csv">five_year_reviews.csv</a>.</p>')
     links_html = ""
     if has_table(con, "link_check"):
         rows = con.execute(
@@ -695,6 +713,7 @@ in the rule's determination section rank first. They are a selection, not the wh
 the linked rule is the authority.</li>
 <li>Five-year reviews and recovery plans are linked from each page but not quoted.</li>
 </ul>
+{reviews_html}
 {links_html}
 
 <h2>Photographs</h2>
@@ -716,6 +735,9 @@ reclassifications.</li>
 """, active="methods.html")
 
 
+SOURCES = ROOT / "sources" / "five_year_reviews.csv"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build the static report site.")
     ap.add_argument("--db", type=Path, default=ROOT / "data" / "beacham.sqlite")
@@ -727,6 +749,8 @@ def main() -> int:
     (args.out / "img").mkdir(exist_ok=True)
     for name in ("style.css", "site.js"):
         shutil.copyfile(assets / name, args.out / name)
+    if SOURCES.exists():
+        shutil.copyfile(SOURCES, args.out / SOURCES.name)
 
     con = sqlite3.connect(args.db)
     status = taxon_status(con)

@@ -27,6 +27,8 @@ copyrighted and are not part of this repository.
     python3 scripts/fetch_images.py    # photographs from Wikimedia Commons and ECOS (slow, resumable)
     python3 scripts/fetch_fedreg.py    # Federal Register summaries and rule texts (1994 on)
     python3 scripts/explain_outcomes.py  # quote each status change's reason from its rule
+    python3 scripts/fetch_reviews.py   # latest five-year review PDFs -> data/reviews/ (about 1 GB)
+    python3 scripts/describe_reviews.py  # citation record -> sources/five_year_reviews.csv
     python3 scripts/build_site.py      # static report site -> site/index.html
     python3 scripts/check_links.py     # request every external link in the site (slow, resumable)
 
