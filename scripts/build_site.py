@@ -1,0 +1,607 @@
+#!/usr/bin/env python3
+"""Build the static report site from the project database.
+
+Output (default site/):
+  index.html           summary figures
+  species.html         searchable table of every book account
+  species/V-PAGE.html  one page per account
+  methods.html         sources, definitions, hand decisions, limitations
+  style.css, site.js, img/
+
+Every number on the site is computed here from the database; nothing is
+typed in by hand. Requires only the Python standard library.
+
+Usage: build_site.py [--db FILE] [--out DIR]
+"""
+
+import argparse
+import csv
+import shutil
+import sqlite3
+import sys
+from html import escape as e
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CUTOFF = "2000-04-01"
+
+# Outcome classes in display order: (key in the database, label, CSS class).
+# Colours are categorical slots assigned in this fixed order (see style.css).
+OUTCOMES = [
+    ("delisted: recovered", "Delisted: recovered", "s1"),
+    ("downlisted", "Downlisted to Threatened", "s2"),
+    ("uplisted", "Uplisted to Endangered", "s3"),
+    ("delisted: extinct", "Delisted: extinct", "s4"),
+    ("delisted: error or revision", "Delisted: data error or taxonomic revision", "s5"),
+    ("no longer listed, no delisting recorded", "No longer listed, no delisting recorded", "s6"),
+]
+UNCHANGED = "unchanged"
+LABEL = {key: label for key, label, _ in OUTCOMES} | {UNCHANGED: "Unchanged"}
+CLASS = {key: cls for key, _, cls in OUTCOMES} | {UNCHANGED: "s0"}
+
+# Cohort entities outside restructured taxa, one row per entity.
+HEADLINE = """
+SELECT c.entity_id, c.outcome, min(c.outcome_date) AS outcome_date,
+       min(b.taxon_group) AS taxon_group, min(c.book_id) AS book_id
+FROM cohort_entity c
+JOIN taxon_outcome t USING (book_id, taxon)
+JOIN book_entry b ON b.id = c.book_id
+WHERE c.in_cohort AND NOT t.restructured
+GROUP BY c.entity_id
+"""
+
+
+def pct(n: int, total: int) -> str:
+    if not total:
+        return "0%"
+    share = 100 * n / total
+    return f"{share:.0f}%" if share >= 10 or share == 0 else f"{share:.1f}%"
+
+
+def page(title: str, body: str, depth: int = 0, active: str = "") -> str:
+    up = "../" * depth
+    nav = "".join(
+        f'<a href="{up}{href}"{" aria-current=page" if href == active else ""}>{label}</a>'
+        for href, label in [("index.html", "Summary"), ("species.html", "All species"),
+                            ("methods.html", "Methods and sources")])
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title>
+<link rel="stylesheet" href="{up}style.css">
+</head><body>
+<header class="site"><div class="wrap">
+<a class="brand" href="{up}index.html">Beacham's Guide, 25 years on</a>
+<nav>{nav}</nav></div></header>
+<main class="wrap">
+{body}
+</main>
+<footer class="wrap">Legal status from the U.S. Fish and Wildlife Service ECOS database.
+See <a href="{up}methods.html">methods and sources</a>.</footer>
+<div id="tip" role="tooltip" hidden></div>
+<script src="{up}site.js"></script>
+</body></html>
+"""
+
+
+def legend(keys: list[str]) -> str:
+    items = "".join(f'<li><span class="sw {CLASS[k]}"></span>{e(LABEL[k])}</li>' for k in keys)
+    return f'<ul class="legend">{items}</ul>'
+
+
+def table(headers: list[str], rows: list[list], numeric_from: int = 1) -> str:
+    head = "".join(f"<th>{e(h)}</th>" for h in headers)
+    body = "".join(
+        "<tr>" + "".join(
+            f'<td{" class=num" if i >= numeric_from else ""}>{e(str(v))}</td>'
+            for i, v in enumerate(row)) + "</tr>"
+        for row in rows)
+    return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+
+
+def table_view(headers: list[str], rows: list[list]) -> str:
+    return f"<details class=tv><summary>Show as table</summary>{table(headers, rows)}</details>"
+
+
+def stacked_rows(rows: list[tuple[str, int, dict[str, int]]], keys: list[str],
+                 unit: str) -> str:
+    """Horizontal bars, one per row: share of `total` in each outcome class.
+
+    rows are (label, total, {outcome: count}). Bar length is the share of the
+    row's total, on a common scale, so rows of different size compare.
+    """
+    top = max((sum(counts.values()) / total for _, total, counts in rows if total), default=0)
+    scale = 100 / (top * 1.18) if top else 1
+    out = []
+    for label, total, counts in rows:
+        changed = sum(counts.values())
+        segments = "".join(
+            f'<span class="seg {CLASS[k]}" style="width:{100 * counts[k] / total * scale:.3f}%" '
+            f'tabindex="0" data-tip="{e(label)} · {e(LABEL[k])}: {counts[k]} of {total} '
+            f'{unit} ({pct(counts[k], total)})"></span>'
+            for k in keys if counts.get(k))
+        out.append(
+            f'<div class="row"><div class="rl">{e(label)}</div>'
+            f'<div class="track">{segments}'
+            f'<span class="val">{pct(changed, total)} <small>{changed} of {total}</small></span>'
+            f"</div></div>")
+    return f'<div class="bars">{"".join(out)}</div>'
+
+
+def build_index(con: sqlite3.Connection) -> str:
+    entities = con.execute(HEADLINE).fetchall()
+    total = len(entities)
+    by_outcome: dict[str, int] = {}
+    for _, outcome, *_ in entities:
+        by_outcome[outcome] = by_outcome.get(outcome, 0) + 1
+    changed_keys = [k for k, _, _ in OUTCOMES if by_outcome.get(k)]
+    unchanged = by_outcome.get(UNCHANGED, 0)
+    accounts = con.execute("SELECT count(*) FROM book_entry").fetchone()[0]
+    restructured = con.execute(
+        "SELECT b.common_name, t.entities_now, b.volume, b.printed_page FROM taxon_outcome t "
+        "JOIN book_entry b ON b.id = t.book_id WHERE t.restructured ORDER BY b.id").fetchall()
+    outside = con.execute(
+        "SELECT count(*) FROM taxon_outcome WHERE result LIKE 'not Endangered%'").fetchone()[0]
+
+    def n(key: str) -> int:
+        return by_outcome.get(key, 0)
+
+    tiles = "".join(
+        f'<div class="tile"><div class="tl">{e(label)}</div><div class="tv2">{value}</div>'
+        f'<div class="ts">{e(sub)}</div></div>'
+        for label, value, sub in [
+            ("Listing entities followed", f"{total:,}",
+             f"Endangered or Threatened in April 2000, from {accounts:,} book accounts"),
+            ("Status unchanged", pct(unchanged, total), f"{unchanged:,} entities"),
+            ("Delisted as recovered", f"{n('delisted: recovered')}",
+             pct(n("delisted: recovered"), total) + " of entities"),
+            ("Delisted as extinct", f"{n('delisted: extinct')}",
+             pct(n("delisted: extinct"), total) + " of entities"),
+        ])
+
+    # Figure 1: the whole cohort as one segmented bar.
+    parts = [(UNCHANGED, unchanged)] + [(k, n(k)) for k in changed_keys]
+    blocks = "".join(
+        f'<span class="blk {CLASS[k]}" style="flex:{v} 1 0" tabindex="0" '
+        f'data-tip="{e(LABEL[k])}: {v:,} of {total:,} entities ({pct(v, total)})">'
+        f'{"<b>" + pct(v, total) + "</b>" if v / total > 0.04 else ""}</span>'
+        for k, v in parts)
+    fig1 = (f'<div class="segbar" role="img" aria-label="Outcome of {total:,} listing entities">'
+            f"{blocks}</div>" + legend([k for k, _ in parts])
+            + table_view(["Outcome", "Entities", "Share"],
+                         [[LABEL[k], v, pct(v, total)] for k, v in parts]))
+
+    # Figure 2: by taxon group.
+    groups: dict[str, dict[str, int]] = {}
+    for _, outcome, _, group, _ in entities:
+        groups.setdefault(group, {}).setdefault(outcome, 0)
+        groups[group][outcome] += 1
+    group_rows = sorted(
+        ((g, sum(c.values()), {k: c.get(k, 0) for k in changed_keys}) for g, c in groups.items()),
+        key=lambda r: -sum(r[2].values()) / r[1])
+    fig2 = (legend(changed_keys) + stacked_rows(group_rows, changed_keys, "entities")
+            + table_view(["Group", "Entities"] + [LABEL[k] for k in changed_keys],
+                         [[g, t] + [c[k] for k in changed_keys] for g, t, c in group_rows]))
+
+    # Figure 3: by threat named in the book.
+    threats: dict[str, dict[str, int]] = {}
+    outcome_of = {eid: outcome for eid, outcome, *_ in entities}
+    for eid, category in con.execute(
+        "SELECT DISTINCT c.entity_id, t.category FROM cohort_entity c "
+        "JOIN book_threat t ON t.book_id = c.book_id WHERE c.in_cohort"
+    ):
+        if eid in outcome_of and category != "Not coded":
+            threats.setdefault(category, {}).setdefault(outcome_of[eid], 0)
+            threats[category][outcome_of[eid]] += 1
+    threat_rows = sorted(
+        ((t, sum(c.values()), {k: c.get(k, 0) for k in changed_keys}) for t, c in threats.items()),
+        key=lambda r: -sum(r[2].values()) / r[1])
+    fig3 = (legend(changed_keys) + stacked_rows(threat_rows, changed_keys, "entities")
+            + table_view(["Threat named in 2001", "Entities"] + [LABEL[k] for k in changed_keys],
+                         [[t, n_] + [c[k] for k in changed_keys] for t, n_, c in threat_rows]))
+
+    # Figure 4: when the changes were published.
+    years: dict[int, dict[str, int]] = {}
+    undated = 0
+    for _, outcome, when, *_ in entities:
+        if outcome == UNCHANGED or outcome not in CLASS:
+            continue
+        if not when:
+            undated += 1
+            continue
+        years.setdefault(int(when[:4]), {}).setdefault(outcome, 0)
+        years[int(when[:4])][outcome] += 1
+    span = range(2000, max(years) + 1)
+    peak = max(sum(years.get(y, {}).values()) for y in span)
+    cols = ""
+    for y in span:
+        counts = years.get(y, {})
+        segs = "".join(
+            f'<span class="seg {CLASS[k]}" style="height:{100 * counts[k] / peak:.2f}%" '
+            f'tabindex="0" data-tip="{y} · {e(LABEL[k])}: {counts[k]}"></span>'
+            for k in changed_keys if counts.get(k))
+        tick = f"<i>{y}</i>" if y % 5 == 0 else "<i></i>"
+        cols += f'<div class="col"><div class="stack">{segs}</div>{tick}</div>'
+    note4 = (f" {undated} change{'s' if undated != 1 else ''} with no dated rule in ECOS "
+             f"{'are' if undated != 1 else 'is'} not shown." if undated else "")
+    fig4 = (legend(changed_keys)
+            + f'<div class="cols"><div class="yax"><span>{peak}</span><span>0</span></div>'
+              f'<div class="plot">{cols}</div></div>'
+            + table_view(["Year"] + [LABEL[k] for k in changed_keys],
+                         [[y] + [years.get(y, {}).get(k, 0) for k in changed_keys]
+                          for y in span if years.get(y)]))
+
+    # Figure 5: how much of today's list dates from before the cutoff.
+    old, new = con.execute(
+        "SELECT sum(listing_date < ?), sum(listing_date >= ?) FROM ecos_entity "
+        "WHERE status IN ('Endangered', 'Threatened') AND listing_date IS NOT NULL",
+        (CUTOFF, CUTOFF)).fetchone()
+    today = old + new
+    fig5 = (
+        f'<div class="segbar" role="img" aria-label="Entities listed today by listing date">'
+        f'<span class="blk s1" style="flex:{old} 1 0" tabindex="0" data-tip="Listed before April '
+        f'2000: {old:,} of {today:,} ({pct(old, today)})"><b>{pct(old, today)}</b></span>'
+        f'<span class="blk s2" style="flex:{new} 1 0" tabindex="0" data-tip="Listed since April '
+        f'2000: {new:,} of {today:,} ({pct(new, today)})"><b>{pct(new, today)}</b></span></div>'
+        '<ul class="legend"><li><span class="sw s1"></span>Listed before April 2000</li>'
+        '<li><span class="sw s2"></span>Listed since April 2000</li></ul>'
+        + table_view(["Listing date", "Entities", "Share"],
+                     [["Before April 2000", old, pct(old, today)],
+                      ["Since April 2000", new, pct(new, today)]]))
+
+    restructured_rows = "".join(
+        f'<tr><td><a href="species/{v}-{p}.html">{e(name)}</a></td><td>{e(now or "")}</td></tr>'
+        for name, now, v, p in restructured)
+
+    return page("Beacham's Guide, 25 years on", f"""
+<h1>What became of the species in Beacham's Guide?</h1>
+<p class="lede"><i>Beacham's Guide to the Endangered Species of North America</i> (2001)
+described every species listed as Endangered or Threatened under the U.S. Endangered Species
+Act before April 2000. This report follows each of them to the present, using the legal
+status recorded by the U.S. Fish and Wildlife Service.</p>
+
+<div class="tiles">{tiles}</div>
+
+<section><h2>Status today</h2>
+<p>Each listing entity (a species, subspecies or population listed in its own right) that
+was Endangered or Threatened in April 2000, by its status today.</p>
+{fig1}</section>
+
+<section><h2>Change by taxonomic group</h2>
+<p>Share of each group's entities whose legal status has changed since April 2000.
+Groups are the guide's own sections.</p>
+{fig2}</section>
+
+<section><h2>Change by threat named in the guide</h2>
+<p>Share of entities with a changed status, by the threats the 2001 guide gave for the
+species. A species usually has several threats and is counted under each. The categories
+are this report's coding of the guide's text, not an agency classification.</p>
+{fig3}</section>
+
+<section><h2>When the changes came</h2>
+<p>Final rules changing the status of a cohort entity, by year of publication in the
+Federal Register.{note4}</p>
+{fig4}</section>
+
+<section><h2>Today's list is mostly the 2000 list</h2>
+<p>All {today:,} entities ECOS lists as Endangered or Threatened today, domestic and
+foreign, by listing date. Population segments drawn after 2000 that kept an older listing
+date count as listed before 2000.</p>
+{fig5}</section>
+
+<section><h2>Listings that were redrawn</h2>
+<p>For {len(restructured)} species the 2000 listing was later divided into new population
+segments, so there is no like-for-like comparison. They are left out of the figures above.</p>
+<table><thead><tr><th>Species</th><th>Entities today</th></tr></thead>
+<tbody>{restructured_rows}</tbody></table>
+<p>A further {outside} accounts in the guide were not Endangered or Threatened in April 2000
+(already delisted, experimental populations, or listed only for similarity of appearance).
+They appear in the <a href="species.html">species table</a> but not in the figures.</p>
+</section>
+""", active="index.html")
+
+
+def taxon_status(con: sqlite3.Connection) -> dict[int, tuple[str, str, str]]:
+    """Per book account: (status in 2000, status now, result), from ECOS."""
+    out = {}
+    for book_id, s2000, now, result in con.execute(
+        "SELECT c.book_id, "
+        " group_concat(DISTINCT CASE WHEN c.status_2000 IS NOT NULL THEN c.status_2000 END), "
+        " group_concat(DISTINCT CASE WHEN c.category_now IN ('Listed', 'Delisted') "
+        "              THEN c.status_now END), "
+        " (SELECT group_concat(DISTINCT result) FROM taxon_outcome t WHERE t.book_id = c.book_id) "
+        "FROM cohort_entity c GROUP BY c.book_id"
+    ):
+        out[book_id] = (
+            (s2000 or "Not listed").replace(",", ", "),
+            (now or "Not listed").replace(",", ", "),
+            (result or "").replace(",", "; "))
+    return out
+
+
+def build_species_table(con: sqlite3.Connection, status: dict) -> str:
+    rows = []
+    results, groups = set(), []
+    for book_id, volume, printed, common, sci, group in con.execute(
+        "SELECT id, volume, printed_page, common_name, scientific_name, taxon_group "
+        "FROM book_entry ORDER BY id"
+    ):
+        s2000, now, result = status.get(book_id, ("", "", "unmatched"))
+        results.add(result)
+        if group not in groups:
+            groups.append(group)
+        rows.append(
+            f'<tr data-g="{e(group)}" data-r="{e(result)}">'
+            f'<td><a href="species/{volume}-{printed}.html">{e(common or sci)}</a></td>'
+            f"<td><i>{e(sci)}</i></td><td>{e(group)}</td><td>{e(s2000)}</td>"
+            f"<td>{e(now)}</td><td>{e(result[:1].upper() + result[1:])}</td></tr>")
+    options_g = "".join(f"<option>{e(g)}</option>" for g in groups)
+    options_r = "".join(
+        f'<option value="{e(r)}">{e(r[:1].upper() + r[1:])}</option>' for r in sorted(results))
+    return page("All species", f"""
+<h1>All {len(rows):,} accounts in the guide</h1>
+<p>Status in April 2000 and today is the Endangered Species Act status recorded by ECOS.
+An account covering several listed populations shows each status.</p>
+<div class="filters">
+<input id="q" type="search" placeholder="Search by name" aria-label="Search by name">
+<select id="fg" aria-label="Group"><option value="">All groups</option>{options_g}</select>
+<select id="fr" aria-label="Outcome"><option value="">All outcomes</option>{options_r}</select>
+<span id="count"></span></div>
+<table id="species"><thead><tr><th>Common name</th><th>Scientific name (2001)</th>
+<th>Group</th><th>April 2000</th><th>Today</th><th>Outcome</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table>
+""", active="species.html")
+
+
+def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int:
+    images = {
+        book_id: (source, file_page, author, licence, local)
+        for book_id, source, file_page, author, licence, local in con.execute(
+            "SELECT book_id, source, file_page, author, licence, local_file FROM species_image "
+            "WHERE local_file IS NOT NULL GROUP BY book_id")
+    } if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'species_image'").fetchone() else {}
+    threats: dict[int, list[str]] = {}
+    for book_id, category in con.execute(
+        "SELECT book_id, category FROM book_threat WHERE category <> 'Not coded' ORDER BY category"
+    ):
+        threats.setdefault(book_id, []).append(category)
+
+    count = 0
+    for (book_id, volume, printed, common, sci, group, status_raw, listed_raw, family,
+         threat_text, range_, corrected) in con.execute(
+        "SELECT id, volume, printed_page, common_name, scientific_name, taxon_group, "
+        "status_raw, listed_raw, family, threats, range, corrected FROM book_entry ORDER BY id"
+    ).fetchall():
+        s2000, now, result = status.get(book_id, ("", "", "unmatched"))
+        figure = ""
+        if book_id in images:
+            source, file_page, author, licence, local = images[book_id]
+            credit = ", ".join(filter(None, [author, licence]))
+            figure = (f'<figure><img src="../img/{e(local)}" alt="{e(common or sci)}" loading="lazy">'
+                      f'<figcaption>{e(credit)}. <a href="{e(file_page or "")}">{e(source)}</a>'
+                      f"</figcaption></figure>")
+
+        entity_rows, histories, documents = [], [], []
+        for (entity_id, species_id, ecos_common, ecos_sci, desc, e2000, enow, outcome, when,
+             cite, reason, agency) in con.execute(
+            "SELECT c.entity_id, c.species_id, e.common_name, e.scientific_name, e.entity_desc, "
+            "c.status_2000, c.status_now, c.outcome, c.outcome_date, c.outcome_rule, "
+            "c.delisting_reason, e.agency FROM cohort_entity c JOIN ecos_entity e USING (entity_id) "
+            "WHERE c.book_id = ? GROUP BY c.entity_id ORDER BY c.status_2000 IS NULL, c.entity_id",
+            (book_id,)
+        ):
+            what = LABEL.get(outcome, outcome or "")
+            if when:
+                what += f" ({when[:4]})"
+            if reason:
+                what += f". ECOS: {reason}"
+            entity_rows.append(
+                f'<tr><td><a href="https://ecos.fws.gov/ecp/species/{species_id}">'
+                f"<i>{e(ecos_sci)}</i></a><br>{e(ecos_common or '')}</td>"
+                f"<td>{e(desc or 'Wherever found')}</td><td>{e(agency or '')}</td>"
+                f"<td>{e(e2000 or 'Not yet a listed entity')}</td><td>{e(enow or '')}</td>"
+                f"<td>{e(what)}</td></tr>")
+            rules = con.execute(
+                "SELECT pub_date, action_type, action_option, citation, url FROM ecos_action "
+                "WHERE entity_id = ? AND pub_type = 'Final' AND action_type IN ('Listing', "
+                "'Downlisting', 'Uplisting', 'Delisting', 'Experimental Pop Designation (10j)', "
+                "'4e', 'Revision of Entity') ORDER BY pub_date", (entity_id,)).fetchall()
+            if rules:
+                items = "".join(
+                    f"<li>{e(d or '')}: {e(kind)}{' (' + e(opt) + ')' if opt else ''}, "
+                    + (f'<a href="{e(url)}">{e(cit or "rule")}</a>' if url else e(cit or ""))
+                    + "</li>" for d, kind, opt, cit, url in rules)
+                histories.append(f"<h3>{e(desc or 'Wherever found')}</h3><ul>{items}</ul>")
+            for doc_type, title, date, url in con.execute(
+                "SELECT doc_type, title, max(doc_date), url FROM ecos_document WHERE entity_id = ? "
+                "AND doc_type IN ('Five Year Review', 'Recovery Plan') GROUP BY doc_type",
+                (entity_id,)
+            ):
+                documents.append(
+                    f'<li>Latest {e(doc_type.lower())} ({e(date or "undated")}): '
+                    f'<a href="{e(url or "")}">{e(title or doc_type)}</a></li>')
+
+        match = con.execute(
+            "SELECT group_concat(DISTINCT method), group_concat(DISTINCT note) FROM book_ecos "
+            "WHERE book_id = ?", (book_id,)).fetchone()
+        notes = []
+        if match and match[0] and match[0] not in ("scientific name",):
+            notes.append(f"Matched to ECOS by {e(match[0])}"
+                         + (f": {e(match[1])}" if match[1] else "") + ".")
+        if corrected:
+            notes.append(f"Corrected from the printed guide: {e(corrected)}.")
+        threat_tags = "".join(f"<li>{e(t)}</li>" for t in threats.get(book_id, []))
+        documents = list(dict.fromkeys(documents))
+
+        body = f"""
+<p class="crumb"><a href="../species.html">All species</a> / {e(group or "")}</p>
+<h1>{e(common or sci)}</h1>
+<p class="sci"><i>{e(sci)}</i>{" · " + e(family) if family else ""}</p>
+<div class="sp">{figure}
+<div>
+<dl class="facts">
+<dt>April 2000</dt><dd>{e(s2000)}</dd>
+<dt>Today</dt><dd>{e(now)}</dd>
+<dt>Outcome</dt><dd>{e(result[:1].upper() + result[1:])}</dd>
+</dl>
+<h2>In the 2001 guide</h2>
+<dl class="facts">
+<dt>Printed status</dt><dd>{e(status_raw or "")}</dd>
+<dt>Printed listing date</dt><dd>{e(listed_raw or "")}</dd>
+<dt>Range</dt><dd>{e(range_ or "")}</dd>
+<dt>Threats</dt><dd>{e(threat_text or "")}</dd>
+</dl>
+{"<ul class=tags>" + threat_tags + "</ul>" if threat_tags else ""}
+<p class="src">Volume {volume}, page {printed}.</p>
+</div></div>
+<h2>Listing entities in ECOS</h2>
+<table><thead><tr><th>Entity</th><th>Population or area</th><th>Agency</th><th>April 2000</th>
+<th>Today</th><th>Outcome</th></tr></thead><tbody>{"".join(entity_rows)}</tbody></table>
+{"<h2>Final rules</h2>" + "".join(histories) if histories else ""}
+{"<h2>Documents</h2><ul>" + "".join(documents) + "</ul>" if documents else ""}
+{"<p class=src>" + " ".join(notes) + "</p>" if notes else ""}
+"""
+        (out / "species" / f"{volume}-{printed}.html").write_text(
+            page(common or sci, body, depth=1))
+        count += 1
+    return count
+
+
+def build_methods(con: sqlite3.Connection) -> str:
+    def rows_from_csv(path: Path, columns: list[str]) -> list[list]:
+        if not path.exists():
+            return []
+        with path.open(newline="") as fh:
+            return [[row[c] for c in columns] for row in csv.DictReader(fh)]
+
+    corrections = rows_from_csv(ROOT / "corrections" / "book_entry.csv",
+                                ["volume", "page", "column", "value", "reason"])
+    manual = rows_from_csv(ROOT / "corrections" / "book_to_ecos.csv",
+                           ["volume", "page", "book_scientific_name", "note"])
+    methods = con.execute(
+        "SELECT method, count(*) FROM (SELECT DISTINCT book_id, taxon, method FROM book_ecos) "
+        "GROUP BY 1 ORDER BY 2 DESC").fetchall()
+    disagree = con.execute(
+        "SELECT b.common_name, b.status, c.status_2000, c.status_2000_rule FROM cohort_entity c "
+        "JOIN book_entry b ON b.id = c.book_id "
+        "WHERE c.in_cohort AND b.status IN ('Endangered', 'Threatened') "
+        "AND c.status_2000 <> b.status "
+        "AND (SELECT count(*) FROM cohort_entity x WHERE x.book_id = c.book_id AND x.in_cohort) = 1 "
+        "GROUP BY b.id ORDER BY b.id").fetchall()
+    threat_counts = con.execute(
+        "SELECT category, count(*) FROM book_threat GROUP BY 1 ORDER BY 2 DESC").fetchall()
+    images = con.execute(
+        "SELECT coalesce(source, 'No image found'), count(*) FROM species_image GROUP BY 1 "
+        "ORDER BY 2 DESC").fetchall() if con.execute(
+        "SELECT 1 FROM sqlite_master WHERE name = 'species_image'").fetchone() else []
+    snapshot = con.execute("SELECT max(pub_date) FROM ecos_action").fetchone()[0]
+
+    return page("Methods and sources", f"""
+<h1>Methods and sources</h1>
+
+<h2>Two sources, kept apart</h2>
+<p><b>The guide</b> (Beacham, Castronova and Sessine, eds., Gale Group, 2001; six volumes)
+supplies the list of species and what it said about each: range, threats and the status
+it printed. Its text and photographs are copyrighted; only short factual summaries are
+reproduced here.</p>
+<p><b>ECOS</b>, the U.S. Fish and Wildlife Service's Environmental Conservation Online
+System, supplies every Endangered Species Act status on this site, for April 2000 and for
+today. It also covers species managed by the National Marine Fisheries Service. The most
+recent Federal Register action in the snapshot used here is dated {e(snapshot or "")}.</p>
+<p>No other classification is mixed in. IUCN Red List categories and NatureServe ranks use
+different definitions and are not used anywhere on this site.</p>
+
+<h2>What is being counted</h2>
+<p>The unit is the <b>listing entity</b>: whatever is listed in its own right, which may be
+a species, a subspecies, or one population of a vertebrate species. A guide account that
+covers several listed populations (Chinook salmon, for instance) is followed as several
+entities.</p>
+<p><b>Status in April 2000</b> is rebuilt from the final rules ECOS records in the Federal
+Register before 1 April 2000, not taken from the guide, so that both ends of the comparison
+come from one source. The guide's printed status is shown on each species page for
+comparison.</p>
+<p><b>Outcome</b> compares that status with the ECOS status today: unchanged, downlisted,
+uplisted, or delisted, with ECOS's own reason for a delisting (recovered, extinct, or
+original data in error).</p>
+<p><b>Dates.</b> The guide prints the date a rule was published. ECOS's "listing date" is
+the date it took effect, usually about a month later. Dates of rules on this site are
+publication dates.</p>
+
+<h2>Limits</h2>
+<ul>
+<li>Legal status is slow to move and is not a population trend. "Unchanged" covers species
+that have improved, declined, or may already be gone without a rule yet saying so.</li>
+<li>Where a listing was redrawn into new population segments after 2000, the species is
+reported separately and left out of the summary figures.</li>
+<li>Latest five-year reviews are linked on species pages, but their recommendations are not
+tabulated: ECOS provides the documents, not a field stating the recommendation.</li>
+<li>Threat categories are a keyword coding of the guide's one-line summaries.</li>
+</ul>
+
+<h2>Matching the guide to ECOS</h2>
+<p>Many scientific names have changed since 2001. Each taxon named in the guide was matched
+to an ECOS species as follows.</p>
+{table(["Method", "Taxa"], [[m, n] for m, n in methods])}
+<details class="tv"><summary>The {len(manual)} matches made by hand</summary>
+{table(["Vol.", "Page", "Name in the guide", "Evidence"], manual, numeric_from=9)}</details>
+
+<h2>Where the guide and the listing rule disagree</h2>
+<p>For these {len(disagree)} single-entity accounts the status printed in the guide differs
+from the status set by the rule in force in April 2000.</p>
+{table(["Species", "Printed in the guide", "By rule (ECOS)", "Rule"],
+       [list(r) for r in disagree], numeric_from=9)}
+
+<h2>Corrections to the guide</h2>
+{table(["Vol.", "Page", "Field", "Corrected value", "Reason"], corrections, numeric_from=9)}
+
+<h2>Threat categories</h2>
+<p>Number of accounts whose threat summary falls in each category.</p>
+{table(["Category", "Accounts"], [list(r) for r in threat_counts])}
+
+<h2>Photographs</h2>
+<p>None of the guide's photographs are used. Photographs come from Wikimedia Commons, taken
+from the category named for the taxon, or from ECOS where it credits a U.S. federal agency.
+Author and licence are shown under each image.</p>
+{table(["Source", "Taxa"], [list(r) for r in images]) if images else ""}
+
+<h2>Related work</h2>
+<ul>
+<li>Greenwald et al. 2019, <i>PeerJ</i>: extinctions among all species listed under the Act.</li>
+<li>Haines et al. 2021, <i>Frontiers in Conservation Science</i>: the Act's recovery record.</li>
+<li>Leu et al. 2019: threats coded from listing rules.</li>
+<li>Davis et al. 2024, <i>Conservation Science and Practice</i>: tracking recovery between
+reclassifications.</li>
+</ul>
+""", active="methods.html")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Build the static report site.")
+    ap.add_argument("--db", type=Path, default=ROOT / "data" / "beacham.sqlite")
+    ap.add_argument("--out", type=Path, default=ROOT / "site")
+    args = ap.parse_args()
+
+    assets = ROOT / "scripts" / "site_assets"
+    (args.out / "species").mkdir(parents=True, exist_ok=True)
+    (args.out / "img").mkdir(exist_ok=True)
+    for name in ("style.css", "site.js"):
+        shutil.copyfile(assets / name, args.out / name)
+
+    con = sqlite3.connect(args.db)
+    status = taxon_status(con)
+    (args.out / "index.html").write_text(build_index(con))
+    (args.out / "species.html").write_text(build_species_table(con, status))
+    (args.out / "methods.html").write_text(build_methods(con))
+    pages = build_species_pages(con, args.out, status)
+    con.close()
+
+    copied = 0
+    for image in (args.db.parent / "images").glob("*.jpg"):
+        shutil.copyfile(image, args.out / "img" / image.name)
+        copied += 1
+    print(f"site written to {args.out}: {pages} species pages, {copied} images")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
