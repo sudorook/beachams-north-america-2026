@@ -1,0 +1,87 @@
+volume,page,book_scientific_name,ecos_species_id,note
+1,54,Felis yagouaroundi,3945,"ECOS: Puma yagouaroundi cacomitli (Gulf Coast jaguarundi); same listing date. Book range is Arizona and Texas: the Gulf Coast (Texas) and Sinaloan (Arizona) subspecies, which ECOS lists separately"
+1,54,Felis yagouaroundi,3080,"ECOS: Puma yagouaroundi tolteca (Sinaloan jaguarundi); same listing date. Book range is Arizona and Texas: the Gulf Coast (Texas) and Sinaloan (Arizona) subspecies, which ECOS lists separately"
+1,103,Balaena glacialis,159,ECOS: Eubalaena glacialis (North Atlantic Right Whale); same listing date. The northern right whale listing was divided into North Atlantic and North Pacific species after 2000
+1,103,Balaena glacialis,9159,ECOS: Eubalaena japonica (North Pacific Right Whale); same listing date. The northern right whale listing was divided into North Atlantic and North Pacific species after 2000
+1,151,Ovis canadensis californiana,3646,"ECOS: Ovis canadensis sierrae (Sierra Nevada bighorn sheep); listing date 1999-04-20 in ECOS, 2000-01-03 in the book. Subspecies renamed sierrae; ECOS date is the 1999 emergency listing, the book's the 2000 final rule"
+1,249,Pterodroma phaeopygia sandwichensis,6746,ECOS: Pterodroma sandwichensis (Hawaiian petrel); same listing date
+1,251,Puffinus auricularis newelli,2048,"ECOS: Puffinus newelli (Newell''s shearwater); listing date 1975-10-28 in ECOS, 1975-09-25 in the book"
+1,312,Polyborus plancus audubonii,8250,ECOS: Caracara plancus audubonii (Crested caracara (Audubon's) [FL DPS]); same listing date
+1,338,Fulica americana alai,7233,ECOS: Fulica alai (Hawaiian coot (alae ke`oke`o)); same listing date
+1,343,Gallinula chloropus sandvicensis,6612,ECOS: Gallinula galeata sandvicensis (Hawaiian common gallinule); same listing date
+1,346,Rallus longirostris levipes,6035,ECOS: Rallus obsoletus levipes (Light-footed Ridgway's rail); same listing date
+1,348,Rallus longirostris obsoletus,4240,ECOS: Rallus obsoletus obsoletus (California Ridgway's rail); same listing date
+1,351,Rallus longirostris yumanensis,3505,ECOS: Rallus obsoletus yumanensis (Yuma Ridgway's rail); same listing date
+1,353,Rallus owstoni,5112,"ECOS: Gallirallus owstoni (Guam rail); listing date 1984-04-11 in ECOS, 1984-08-27 in the book"
+1,373,Sterna antillarum browni,8104,"ECOS: Sternula antillarum browni (California least tern); listing date 1970-06-02 in ECOS, 1970-10-13 in the book"
+1,411,Aerodramus vanikorensis bartschi,8166,ECOS: Aerodramus bartschi (Mariana swiftlet); same listing date
+1,414,Pharomachrus mocinno,7235,ECOS: Pharomachrus mocinno ssp. mocinno (Resplendent quetzel); same listing date
+1,416,Halcyon cinnamomina cinnamomina,6,ECOS: Todiramphus cinnamominus (Guam kingfisher); same listing date
+1,480,Hemignathus lucidus hanapepe,7637,ECOS: Hemignathus hanapepe (Kauai nukupuu); same listing date
+1,484,Hemignathus procerus,1119,"ECOS: Akialoa stejnegeri (Kauai akialoa (honeycreeper)); same listing date. Kauai akialoa, moved to the genus Akialoa; the epithet also changed"
+1,490,Loxops coccineus coccineus,5714,"ECOS: Loxops coccineus (Hawaii akepa); same listing date. Hawaii akepa, now a full species"
+1,490,Loxops coccineus ochraceus,1922,"ECOS: Loxops ochraceus (Maui akepa); same listing date. Maui akepa, now a full species"
+1,495,Oreomystis mana,6587,"ECOS: Loxops mana (Hawaii creeper); listing date 1975-10-28 in ECOS, 1975-09-25 in the book"
+1,552,Pseudemys rubriventris bangsii,451,ECOS: Pseudemys rubriventris bangsi (Plymouth Redbelly Turtle = Plymouth Redbelly Cooter); same listing date
+1,646,Drymarchon corais couperi,646,"ECOS: Drymarchon couperi (Eastern indigo snake); listing date 1978-03-03 in ECOS, 1978-01-31 in the book"
+2,685,Bufo microscaphus californicus,3762,ECOS: Anaxyrus californicus (Arroyo (=arroyo southwestern) toad); same listing date
+2,714,Ambystoma tigrinum stebbinsi,2096,ECOS: Ambystoma mavortium stebbinsi (Sonoran tiger salamander); same listing date
+2,763,Cyprinella monacha,1521,"ECOS: Erimonax monachus (Spotfin Chub); listing date 1977-10-11 in ECOS, 1977-09-09 in the book"
+2,918,Oncorhynchus clarki clarki,6205,"ECOS: Oncorhynchus clarkii clarkii (Coastal cutthroat Trout); listing date 1996-09-13 in ECOS, 1996-08-09 in the book. Umpqua River population of the coastal cutthroat trout"
+2,1021,Poeciliopsis occidentalis occidentalis,1116,ECOS: Poeciliopsis occidentalis (Gila topminnow (incl. Yaqui)); same listing date. ECOS lists the Gila and Yaqui topminnows as one entity
+2,1021,Poeciliopsis occidentalis sonoriensis,1116,ECOS: Poeciliopsis occidentalis (Gila topminnow (incl. Yaqui)); same listing date. ECOS lists the Gila and Yaqui topminnows as one entity
+2,1145,Orthalicus reses reses,466,"ECOS: Orthalicus reses (not incl. nesodryas) (Stock Island tree snail); listing date 1978-08-02 in ECOS, 1978-07-03 in the book"
+2,1154,Succinea chittenangoensis,1776,"ECOS: Novisuccinea chittenangoensis (Chittenango ovate amber snail); listing date 1978-08-02 in ECOS, 1978-07-03 in the book"
+2,1207,Epioblasma florentina curtisii,5628,ECOS: Epioblasma curtisii (Curtis Pearlymussel); same listing date
+2,1219,Epioblasma obliquata obliquata,5602,ECOS: Epioblasma obliquata (Purple Cat's paw (=Purple Cat's paw pearlymussel)); same listing date
+2,1251,Lampsilis altilis,1393,ECOS: Hamiota altilis (Finelined pocketbook); same listing date
+2,1301,Pleurobema collina,2212,ECOS: Parvaspina collina (James spinymussel); same listing date
+2,1341,Quadrula intermedia,6999,ECOS: Theliderma intermedia (Cumberland monkeyface (pearlymussel)); same listing date
+2,1344,Quadrula sparsa,7154,ECOS: Theliderma sparsa (Appalachian monkeyface (pearlymussel)); same listing date
+3,1564,Huperzia mannii,1215,ECOS: Phlegmariurus mannii (Wawae`iole); same listing date
+3,1575,Asplenium fragile var. insulare,4357,ECOS: Asplenium peruvianum var. insulare (No common name); same listing date
+3,1581,Diellia erecta,7361,"ECOS: Asplenium dielerectum (No common name); same listing date. Diellia erecta, moved to Asplenium as A. dielerectum"
+3,1587,Diellia pallida,2961,"ECOS: Asplenium dielpallidum (No common name); same listing date. Diellia pallida, moved to Asplenium as A. dielpallidum"
+3,1589,Diellia unisora,8461,ECOS: Asplenium unisorum (No common name); same listing date
+3,1672,Munroidendron racemosum,8451,ECOS: Polyscias racemosa (No common name); same listing date
+3,1674,Tetraplasandra gymnocarpa,4551,ECOS: Polyscias gymnocarpa (`Ohe`ohe); same listing date
+3,1709,Ancistrocactus tobuschii,2221,"ECOS: Sclerocactus brevihamatus ssp. tobuschii (Tobusch fishhook cactus); listing date 1979-12-08 in ECOS, 1979-11-07 in the book"
+3,1715,Coryphantha minima,4909,"ECOS: Escobaria minima (Nellie's cory cactus); listing date 1979-12-08 in ECOS, 1979-11-07 in the book"
+3,1741,Echinocereus triglochidiatus var. arizonicus,1702,"ECOS: Echinocereus arizonicus ssp. arizonicus (Arizona hedgehog cactus); listing date 1979-11-26 in ECOS, 1979-10-25 in the book"
+3,1745,Echinomastus mariposensis,5992,"ECOS: Sclerocactus mariposensis (Lloyd's Mariposa cactus); listing date 1979-12-06 in ECOS, 1979-11-06 in the book"
+3,1812,Cyanea dunbarii,5244,ECOS: Cyanea dunbariae (haha); same listing date
+3,1834,Cyanea macrostegia ssp. gibsonii,4024,ECOS: Cyanea gibsonii (haha); same listing date
+3,1854,Cyanea shipmannii,3678,ECOS: Cyanea shipmanii (Haha); same listing date
+3,1872,Delissea rivularis,6421,ECOS: Cyanea rivularis (Haha); same listing date. Moved from Delissea to Cyanea
+3,1882,Lobelia gaudichaudii ssp. koolauensis,2846,ECOS: Lobelia koolauensis (No common name); same listing date
+4,1898,Alsinidendron obovatum,2735,ECOS: Schiedea obovata (No common name); same listing date
+4,1900,Alsinidendron trinerve,1324,ECOS: Schiedea trinervis (No common name); same listing date
+4,1902,Alsinidendron viscosum,4349,ECOS: Schiedea viscosa (No common name); same listing date
+4,2113,Lipochaeta tenuifolia,2407,ECOS: Melanthera tenuifolia (nehe); same listing date
+4,2148,Senecio franciscanus,1721,ECOS: Packera franciscana (San Francisco Peaks ragwort); same listing date
+4,2342,Chamaesyce celastroides var. kaenana,3842,ECOS: Euphorbia celastroides var. kaenana (`Akoko); same listing date
+4,2347,Chamaesyce deppeana,6446,ECOS: Euphorbia deppeana (`Akoko); same listing date
+4,2352,Chamaesyce halemanui,8441,ECOS: Euphorbia halemanui ('Akoko); same listing date
+4,2355,Chamaesyce herbstii,6481,ECOS: Euphorbia herbstii (`Akoko); same listing date
+4,2359,Chamaesyce kuwaleana,6308,ECOS: Euphorbia kuwaleana (`Akoko); same listing date
+4,2361,Chamaesyce rockii,6024,ECOS: Euphorbia rockii (`Akoko); same listing date
+4,2364,Chamaesyce skottsbergii var. kalaeloana,6793,ECOS: Euphorbia skottsbergii var. skottsbergii (`Akoko); same listing date. ECOS treats var. kalaeloana as Euphorbia skottsbergii var. skottsbergii
+4,2390,Centaurium sebaeoides,7103,ECOS: Schenkia sebaeoides (Awiwi); same listing date
+4,2405,Cyrtandra limahuliensis,8187,ECOS: Cyrtandra kealiae ssp. kealiae (Ha`iwale); same listing date. Cyrtandra limahuliensis is treated by ECOS as C. kealiae ssp. kealiae
+5,2465,Haplostachys haplostachya var. angustifolia,5815,"ECOS: Haplostachys haplostachya (Honohono); listing date 1979-11-29 in ECOS, 1979-10-30 in the book"
+5,2603,Lotus dendroideus var. traskiae,1891,"ECOS: Acmispon dendroideus var. traskiae (San Clemente Island lotus (=broom)); listing date 1977-09-12 in ECOS, 1977-08-11 in the book"
+5,2823,Eriogonum apricum var. apricum,8301,ECOS: Eriogonum apricum (incl. var. prostratum) (Ione (incl. Irish Hill) buckwheat); same listing date. ECOS lists both varieties as one entity
+5,2823,Eriogonum apricum var. prostratum,8301,ECOS: Eriogonum apricum (incl. var. prostratum) (Ione (incl. Irish Hill) buckwheat); same listing date. ECOS lists both varieties as one entity; its separate var. prostratum record was never listed
+5,2941,Hedyotis coriacea,5504,ECOS: Kadua coriacea (Kio`ele); same listing date
+5,2943,Hedyotis degeneri,1652,ECOS: Kadua degeneri (No common name); same listing date
+5,2947,Hedyotis parvula,5966,ECOS: Kadua parvula (No common name); same listing date
+5,2955,Hedyotis st.-johnii,4337,ECOS: Kadua st.-johnii (No common name); same listing date
+6,2996,Santalum freycinetianum var. lanaiense,3282,ECOS: Santalum haleakalae var. lanaiense (Lanai sandalwood (=`iliahi)); same listing date
+6,3024,Castelleja grisea,3335,"ECOS: Castilleja grisea (San Clemente Island Paintbrush); listing date 1977-09-12 in ECOS, 1977-08-11 in the book"
+6,3087,Daphnopsis hellerana,6802,ECOS: Daphnopsis helleriana (No common name); same listing date
+6,3150,Viola kauaensis var. wahiawaensis,2512,ECOS: Viola kauaiensis var. wahiawaensis (Nani wai`ale`ale); same listing date
+6,3171,Pritchardia affinis,4945,ECOS: Pritchardia maideniana (loulu); same listing date. Pritchardia affinis is now P. maideniana; ECOS record under the old name was never listed
+6,3197,Mariscus fauriei,3364,ECOS: Cyperus fauriei (No common name); same listing date
+6,3199,Mariscus pennatiformis,6868,ECOS: Cyperus pennatiformis (No common name); same listing date
+6,3226,Chlorogalum purpureum var. purpureum,5531,ECOS: Chlorogalum purpureum (Purple amole); same listing date. ECOS lists both varieties as one entity
+6,3226,Chlorogalum purpureum var. reductum,5531,ECOS: Chlorogalum purpureum (Purple amole); same listing date. ECOS lists both varieties as one entity
