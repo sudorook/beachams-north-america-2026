@@ -110,8 +110,13 @@ def main() -> int:
 
     args.csv.parent.mkdir(parents=True, exist_ok=True)
     cur = con.execute(
-        "SELECT url, author, lead_office, title, doc_date, species, entities, retrieved, "
-        "sha256, pages, has_text FROM review_source ORDER BY species, doc_date")
+        "SELECT s.url, author, lead_office, title, doc_date, species, entities, retrieved, "
+        "sha256, pages, has_text" + (
+            ", r.recommendation, r.delist_reason, r.method AS read_from FROM review_source s "
+            "LEFT JOIN review_recommendation r USING (url) "
+            if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'review_recommendation'"
+                           ).fetchone() else " FROM review_source s ")
+        + "ORDER BY species, doc_date")
     with args.csv.open("w", newline="", encoding="utf-8") as fh:
         out = csv.writer(fh, lineterminator="\n")
         out.writerow([c[0] for c in cur.description])
