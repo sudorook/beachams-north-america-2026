@@ -10,6 +10,10 @@ Matching never guesses silently. Each row records its method, and anything
 not matched by an exact rule is left unmatched for a manual decision in
 corrections/book_to_ecos.csv. The rules, in order:
 
+A name is only matched to ECOS species that have ever been listed (a listing
+date, or a final listing rule in the Federal Register). ECOS also holds
+never-listed records under the same names, such as "Ovis canadensis".
+
   scientific name             the book's name is the ECOS name
   ecos synonym                the book's name is a "(=...)" synonym in ECOS
   common name + listing date  renamed taxa: the common name and the listing
@@ -73,8 +77,7 @@ CREATE TABLE book_ecos (
     taxon           TEXT NOT NULL,     -- scientific name as printed in the book
     species_id      INTEGER,           -- NULL when unmatched
     method          TEXT NOT NULL,     -- see the module docstring
-    note            TEXT,
-    PRIMARY KEY (book_id, taxon)
+    note            TEXT
 );
 """
 
@@ -91,10 +94,17 @@ def main() -> int:
     species_names: dict[int, str] = {}
     by_common: dict[str, set[int]] = {}
     listing_dates: dict[int, set[str]] = {}
+    ever_listed = {sid for (sid,) in con.execute(
+        "SELECT species_id FROM ecos_entity WHERE listing_date IS NOT NULL "
+        "UNION SELECT e.species_id FROM ecos_entity e JOIN ecos_action a USING (entity_id) "
+        "WHERE a.pub_type = 'Final' AND a.action_type = 'Listing'"
+    )}
     for species_id, cn, sn, listed in con.execute(
         "SELECT species_id, common_name, scientific_name, listing_date FROM ecos_entity"
     ):
         species_names[species_id] = sn
+        if species_id not in ever_listed:
+            continue
         by_common.setdefault(clean_common(cn), set()).add(species_id)
         if listed:
             listing_dates.setdefault(species_id, set()).add(listed)
@@ -103,7 +113,8 @@ def main() -> int:
         for variant in name_variants(sn) - {main_name}:
             synonym.setdefault(variant, set()).add(species_id)
 
-    manual: dict[tuple[int, int, str], tuple[int | None, str]] = {}
+    # A taxon may have several rows: one book taxon can be several ECOS species.
+    manual: dict[tuple[int, int, str], list[tuple[int | None, str]]] = {}
     if args.manual.exists():
         with args.manual.open(newline="") as fh:
             for row in csv.DictReader(fh):
@@ -111,7 +122,7 @@ def main() -> int:
                 sid = int(row["ecos_species_id"]) if row["ecos_species_id"] else None
                 if sid is not None and sid not in species_names:
                     raise SystemExit(f"{args.manual}: no ECOS species {sid} ({key})")
-                manual[key] = (sid, row["note"])
+                manual.setdefault(key, []).append((sid, row["note"]))
 
     book = con.execute(
         "SELECT id, volume, printed_page, common_name, scientific_name, listed_date "
@@ -132,9 +143,9 @@ def main() -> int:
             key = (volume, page, taxon)
             name = clean(taxon)
             if key in manual:
-                sid, note = manual[key]
                 used_manual.add(key)
-                matches.append((book_id, taxon, sid, "manual", note))
+                for sid, note in manual[key]:
+                    matches.append((book_id, taxon, sid, "manual", note))
             elif len(primary.get(name, ())) == 1:
                 matches.append((book_id, taxon, next(iter(primary[name])), "scientific name", None))
             elif len(synonym.get(name, ())) == 1:
@@ -169,8 +180,9 @@ def main() -> int:
         "WHERE m.species_id IS NULL AND m.method = 'unmatched' ORDER BY b.id"
     ).fetchall()
     con.close()
+    out = args.db.parent / "unmatched.csv"
+    out.unlink(missing_ok=True)
     if unmatched:
-        out = args.db.parent / "unmatched.csv"
         with out.open("w", newline="") as fh:
             writer = csv.writer(fh)
             writer.writerow(["volume", "page", "taxon_group", "common_name",
