@@ -32,10 +32,13 @@ Outcome, for entities Endangered or Threatened in April 2000 (`in_cohort`):
     no longer listed, no delisting  ECOS no longer carries the entity as
       recorded                      listed and records no delisting
 
-The table `taxon_outcome` summarises each book taxon. Where a 2000 listing
-was replaced outright and ECOS keeps no record of the old entity (green sea
-turtle), the taxon has no cohort entity and is reported as restructured,
-with its present-day entities, never folded into another class.
+The table `taxon_outcome` summarises each book taxon. A taxon is
+`restructured` when FWS or NMFS redrew its 2000 listing into new population
+segments afterwards: either no entity of 2000 survives in ECOS (green sea
+turtle), or a segment created later carries a listing date from before the
+cutoff, inherited from the listing it was carved out of (humpback whale,
+gray wolf). Restructured taxa are reported in their own class with their
+present-day entities and are left out of the headline outcome counts.
 
 Usage: build_entities.py [--db FILE] [--cutoff YYYY-MM-DD]
 """
@@ -91,8 +94,9 @@ SELECT
                     SELECT DISTINCT status_2000 FROM cohort_entity x
                     WHERE x.book_id = c.book_id AND x.taxon = c.taxon
                       AND x.status_2000 IS NOT NULL ORDER BY status_2000))
-        ELSE 'restructured: 2000 listing replaced, old entity not in ECOS'
+        ELSE 'restructured'
     END AS result,
+    0 AS restructured,
     (SELECT group_concat(status_now || ' x' || n, '; ') FROM (
         SELECT status_now, count(*) AS n FROM cohort_entity x
         WHERE x.book_id = c.book_id AND x.taxon = c.taxon
@@ -217,15 +221,23 @@ def main() -> int:
         con.executescript(SCHEMA)
         con.executemany(f"INSERT INTO cohort_entity VALUES ({', '.join('?' * 14)})", rows)
         con.executescript(TAXON_OUTCOME)
+        con.execute(
+            "UPDATE taxon_outcome SET restructured = 1, result = 'restructured' "
+            "WHERE (cohort_entities = 0 AND later_entities > 0) OR EXISTS ("
+            "  SELECT 1 FROM cohort_entity c JOIN ecos_entity e USING (entity_id) "
+            "  WHERE c.book_id = taxon_outcome.book_id AND c.taxon = taxon_outcome.taxon "
+            "    AND c.status_2000 IS NULL AND c.category_now IN ('Listed', 'Delisted') "
+            "    AND e.status NOT LIKE 'Experimental%' AND e.listing_date < ?)", (cutoff,))
 
     print(f"book taxon / entity links: {len(rows)}")
     for label, sql in [
         ("status in April 2000 (ECOS)",
          "SELECT coalesce(status_2000, 'not yet an entity'), count(DISTINCT entity_id) "
          "FROM cohort_entity GROUP BY 1 ORDER BY 2 DESC"),
-        ("outcome of cohort entities",
-         "SELECT outcome, count(DISTINCT entity_id) FROM cohort_entity "
-         "WHERE in_cohort GROUP BY 1 ORDER BY 2 DESC"),
+        ("outcome of cohort entities (restructured taxa excluded)",
+         "SELECT c.outcome, count(DISTINCT c.entity_id) FROM cohort_entity c "
+         "JOIN taxon_outcome t USING (book_id, taxon) "
+         "WHERE c.in_cohort AND NOT t.restructured GROUP BY 1 ORDER BY 2 DESC"),
         ("book taxa by result",
          "SELECT result, count(*) FROM taxon_outcome GROUP BY 1 ORDER BY 2 DESC"),
     ]:
