@@ -19,6 +19,7 @@ Usage: extract_book.py [--books DIR] [--db FILE]
 """
 
 import argparse
+import csv
 import re
 import sqlite3
 import subprocess
@@ -374,7 +375,7 @@ COLUMNS = [
     "common_name", "scientific_name", "status", "status_raw", "listed_date",
     "listed_raw", "delisted_date", "delisted_raw", "reclassified_raw", "family",
     "description", "habitat", "food", "reproduction", "host_plant", "threats",
-    "range", "other", "review_reason",
+    "range", "other", "review_reason", "corrected",
 ]
 
 SCHEMA = """
@@ -403,15 +404,46 @@ CREATE TABLE book_entry (
     threats          TEXT,
     range            TEXT,
     other            TEXT,   -- repeated or unrecognised summary rows
-    review_reason    TEXT    -- non-NULL when the row should be checked by hand
+    review_reason    TEXT,   -- non-NULL when the row should be checked by hand
+    corrected        TEXT    -- columns changed by corrections/book_entry.csv, with the printed value
 );
 """
+
+
+# A correction to this column settles this review reason.
+SETTLES = {"threats": "no threats", "scientific_name": "scientific name looks wrong"}
+
+
+def apply_corrections(entries: list[dict], path: Path) -> int:
+    """Apply hand corrections of errors in the book itself; returns the count."""
+    if not path.exists():
+        return 0
+    by_page = {(e["volume"], e["printed_page"]): e for e in entries}
+    applied = 0
+    with path.open(newline="") as fh:
+        for row in csv.DictReader(fh):
+            key = (int(row["volume"]), int(row["page"]))
+            column = row["column"]
+            if key not in by_page or column not in COLUMNS:
+                raise SystemExit(f"{path}: cannot apply correction {key} {column!r}")
+            entry = by_page[key]
+            printed = entry.get(column)
+            note = f"{column} (printed: {printed if printed else 'nothing'})"
+            entry["corrected"] = "; ".join(filter(None, [entry.get("corrected"), note]))
+            entry[column] = row["value"]
+            if entry["review_reason"] and column in SETTLES:
+                kept = [r for r in entry["review_reason"].split("; ") if r != SETTLES[column]]
+                entry["review_reason"] = "; ".join(kept) or None
+            applied += 1
+    return applied
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Extract Beacham's Guide species summaries into SQLite.")
     ap.add_argument("--books", type=Path, default=ROOT / "books")
     ap.add_argument("--db", type=Path, default=ROOT / "data" / "beacham.sqlite")
+    ap.add_argument("--corrections", type=Path,
+                    default=ROOT / "corrections" / "book_entry.csv")
     args = ap.parse_args()
 
     pdfs = sorted(args.books.glob("*/*.pdf"), key=volume_number)
@@ -424,6 +456,9 @@ def main() -> int:
         found = extract_volume(pdf)
         print(f"volume {volume_number(pdf)}: {len(found)} entries")
         entries.extend(found)
+
+    corrected = apply_corrections(entries, args.corrections)
+    print(f"corrections applied: {corrected}")
 
     args.db.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(args.db)
