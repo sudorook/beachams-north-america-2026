@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS species_image (
     author     TEXT,
     licence    TEXT,
     local_file TEXT,     -- file name under data/images/
+    category   TEXT,     -- Commons category the photograph was taken from
     PRIMARY KEY (book_id, taxon)
 );
 """
@@ -117,13 +118,57 @@ def commons_photo(name: str, words: set[str]) -> dict | None:
     for _, _, info in sorted(ranked, key=lambda r: r[:2]):
         meta = info.get("extmetadata", {})
         return {
-            "source": "Wikimedia Commons",
+            "source": "Wikimedia Commons", "category": name,
             "file_page": info.get("descriptionurl"),
             "image_url": info["thumburl"],
             "author": plain(meta.get("Artist", {}).get("value")),
             "licence": plain(meta.get("LicenseShortName", {}).get("value")),
         }
     return None
+
+
+def candidate_names(taxon: str, ecos_names: list[str]) -> list[str]:
+    """Category names to try: the book's name, the ECOS names, then the species
+    alone when the taxon is a subspecies or variety."""
+    names = [taxon] + [" ".join(ALT_RE.sub(" ", name).split()) for name in ecos_names]
+    names += [" ".join(n.split()[:2]) for n in list(names)]
+    return list(dict.fromkeys(names))
+
+
+def backfill_categories(con: sqlite3.Connection, taxa: dict) -> None:
+    """Record the category for Commons rows saved before the column existed."""
+    rows = con.execute(
+        "SELECT book_id, taxon, file_page FROM species_image "
+        "WHERE source = 'Wikimedia Commons' AND category IS NULL").fetchall()
+    for start in range(0, len(rows), 50):
+        batch = rows[start:start + 50]
+        titles: dict[str, list[tuple[int, str]]] = {}
+        for book_id, taxon, page in batch:
+            title = urllib.parse.unquote(page.rsplit("/", 1)[1]).replace("_", " ")
+            titles.setdefault(title, []).append((book_id, taxon))
+        cats: dict[str, set[str]] = {}
+        params = {"action": "query", "format": "json", "prop": "categories",
+                  "cllimit": "max", "titles": "|".join(titles)}
+        while True:
+            reply = json.loads(get(f"{COMMONS_API}?{urllib.parse.urlencode(params)}"))
+            time.sleep(PAUSE)
+            for page in reply.get("query", {}).get("pages", {}).values():
+                cats.setdefault(page["title"], set()).update(
+                    c["title"].removeprefix("Category:") for c in page.get("categories", []))
+            if "continue" not in reply:
+                break
+            params.update(reply["continue"])
+        with con:
+            for title, key in ((t, k) for t, keys in titles.items() for k in keys):
+                names = candidate_names(key[1], [n for n, _ in taxa.get(key, [])])
+                hit = next((n for n in names if n in cats.get(title, ())), None)
+                if hit:
+                    con.execute("UPDATE species_image SET category = ? "
+                                "WHERE book_id = ? AND taxon = ?", (hit, *key))
+    if rows:
+        left = con.execute("SELECT count(*) FROM species_image WHERE source = "
+                           "'Wikimedia Commons' AND category IS NULL").fetchone()[0]
+        print(f"categories backfilled for {len(rows) - left} of {len(rows)} photographs")
 
 
 def main() -> int:
@@ -137,6 +182,8 @@ def main() -> int:
 
     con = sqlite3.connect(args.db)
     con.executescript(SCHEMA)
+    if "category" not in [r[1] for r in con.execute("PRAGMA table_info(species_image)")]:
+        con.execute("ALTER TABLE species_image ADD COLUMN category TEXT")
     if args.refresh:
         con.execute("DELETE FROM species_image")
     done = set(con.execute("SELECT book_id, taxon FROM species_image"))
@@ -151,6 +198,7 @@ def main() -> int:
     ):
         taxa.setdefault((book_id, taxon), []).append((ecos_name, species_id))
         common[book_id] = common_name or ""
+    backfill_categories(con, taxa)
 
     looked_up = 0
     for (book_id, taxon), ecos in taxa.items():
@@ -160,13 +208,11 @@ def main() -> int:
             break
         looked_up += 1
 
-        names = [taxon] + [" ".join(ALT_RE.sub(" ", name).split()) for name, _ in ecos]
-        # Also try the species when the taxon is a subspecies or variety.
-        names += [" ".join(n.split()[:2]) for n in list(names)]
+        names = candidate_names(taxon, [name for name, _ in ecos])
         words = {w for w in re.findall(r"[a-z]{4,}", " ".join(names).lower())}
         words |= {w for w in re.findall(r"[a-z]{4,}", common[book_id].lower())}
         found = None
-        for name in dict.fromkeys(names):
+        for name in names:
             found = commons_photo(name, words)
             time.sleep(PAUSE)
             if found:
@@ -198,9 +244,10 @@ def main() -> int:
         found = found or {}
         with con:
             con.execute(
-                "INSERT OR REPLACE INTO species_image VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO species_image VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (book_id, taxon, found.get("source"), found.get("file_page"),
-                 found.get("image_url"), found.get("author"), found.get("licence"), local))
+                 found.get("image_url"), found.get("author"), found.get("licence"), local,
+                 found.get("category")))
         if looked_up % 50 == 0:
             print(f"  {looked_up} looked up", flush=True)
 

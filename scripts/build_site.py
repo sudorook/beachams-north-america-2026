@@ -355,10 +355,10 @@ An account covering several listed populations shows each status.</p>
 
 def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int:
     images = {
-        book_id: (source, file_page, author, licence, local)
-        for book_id, source, file_page, author, licence, local in con.execute(
-            "SELECT book_id, source, file_page, author, licence, local_file FROM species_image "
-            "WHERE local_file IS NOT NULL GROUP BY book_id")
+        book_id: (source, file_page, author, licence, local, taxon, category)
+        for book_id, source, file_page, author, licence, local, taxon, category in con.execute(
+            "SELECT book_id, source, file_page, author, licence, local_file, taxon, category "
+            "FROM species_image WHERE local_file IS NOT NULL GROUP BY book_id")
     } if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'species_image'").fetchone() else {}
     threats: dict[int, list[str]] = {}
     for book_id, category in con.execute(
@@ -375,11 +375,16 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
         s2000, now, result = status.get(book_id, ("", "", "unmatched"))
         figure = ""
         if book_id in images:
-            source, file_page, author, licence, local = images[book_id]
+            source, file_page, author, licence, local, taxon, category = images[book_id]
             credit = ", ".join(filter(None, [author, licence]))
-            figure = (f'<figure><img src="../img/{e(local)}" alt="{e(common or sci)}">'
-                      f'<figcaption>{e(credit)}. <a href="{e(file_page or "")}">{e(source)}</a>'
-                      f"</figcaption></figure>")
+            # A subspecies or variety with no category of its own shows the species.
+            broader = (f" Filed under the species <i>{e(category)}</i>; it may show "
+                       f"another subspecies or variety."
+                       if category and len(taxon.split()) > 2 and len(category.split()) == 2
+                       else "")
+            figure = (f'<figure><img src="../img/{e(local)}" alt="{e(category or common or sci)}">'
+                      f'<figcaption>{e(credit)}. <a href="{e(file_page or "")}">{e(source)}</a>.'
+                      f"{broader}</figcaption></figure>")
 
         entity_rows, histories, documents = [], [], []
         for (entity_id, species_id, ecos_common, ecos_sci, desc, e2000, enow, outcome, when,
@@ -490,6 +495,10 @@ def build_methods(con: sqlite3.Connection) -> str:
         "GROUP BY b.id ORDER BY b.id").fetchall()
     threat_counts = con.execute(
         "SELECT category, count(*) FROM book_threat GROUP BY 1 ORDER BY 2 DESC").fetchall()
+    species_level = con.execute(
+        "SELECT count(*) FROM species_image WHERE category IS NOT NULL "
+        "AND taxon LIKE '% % %' AND category NOT LIKE '% % %'").fetchone()[0] if con.execute(
+        "SELECT 1 FROM sqlite_master WHERE name = 'species_image'").fetchone() else 0
     images = con.execute(
         "SELECT coalesce(source, 'No image found'), count(*) FROM species_image GROUP BY 1 "
         "ORDER BY 2 DESC").fetchall() if con.execute(
@@ -561,7 +570,9 @@ from the status set by the rule in force in April 2000.</p>
 <h2>Photographs</h2>
 <p>None of the guide's photographs are used. Photographs come from Wikimedia Commons, taken
 from the category named for the taxon, or from ECOS where it credits a U.S. federal agency.
-Author and licence are shown under each image.</p>
+Author and licence are shown under each image. Where Commons has no category for a subspecies
+or variety, the photograph comes from the species category and may show another subspecies;
+the caption says so ({species_level} taxa).</p>
 {table(["Source", "Taxa"], [list(r) for r in images]) if images else ""}
 
 <h2>Related work</h2>
