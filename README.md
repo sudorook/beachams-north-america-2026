@@ -16,10 +16,34 @@ copyrighted and are not part of this repository.
 
 ## Usage
 
-    python3 scripts/extract_book.py   # PDFs -> data/beacham.sqlite (table book_entry)
-    python3 scripts/check_book.py     # compare entries with the guide's Master Index
+    python3 scripts/extract_book.py    # PDFs -> book_entry
+    python3 scripts/check_book.py      # compare entries with the guide's Master Index
+    python3 scripts/fetch_ecos.py      # download the FWS ECOS snapshot to data/ecos/
+    python3 scripts/load_ecos.py       # snapshot -> ecos_entity, ecos_action, ecos_image
+    python3 scripts/match_ecos.py      # book taxa -> ECOS species (book_ecos)
+    python3 scripts/build_entities.py  # listing entities, status in 2000, outcomes
+    python3 scripts/check_outcomes.py  # consistency checks
 
-`extract_book.py` reads the summary table that opens each species account
-(status, date listed, family, threats, range and so on). Rows it could not
-reduce to a single status and date, such as species listed as several
-populations, have a `review_reason` and need checking by hand.
+Everything goes into `data/beacham.sqlite`.
+
+## Sources and definitions
+
+- **The book** supplies the list of accounts, and each account's threats,
+  range and description. `extract_book.py` reads the summary table that opens
+  each account. Its printed status and dates are kept but not used for
+  results: the book prints Federal Register publication dates, and its status
+  disagrees with the listing rule for a few species.
+- **ECOS**, the FWS database of record (it also covers species managed by
+  NMFS), supplies all Endangered Species Act status, then and now. Status in
+  April 2000 is rebuilt from the final rules ECOS records, so both ends of
+  the comparison use one source. ECOS listing dates are effective dates.
+- No other classification scheme (IUCN, NatureServe) is mixed into these
+  tables.
+
+## Hand decisions
+
+Kept as CSV under `corrections/`, each row with its reason:
+
+- `book_entry.csv`: errors in the book itself.
+- `book_to_ecos.csv`: taxa renamed or redefined since 2001, matched to ECOS
+  species by hand.
