@@ -74,13 +74,14 @@ def page(title: str, body: str, depth: int = 0, active: str = "") -> str:
 <link rel="stylesheet" href="{up}style.css">
 </head><body>
 <header class="site"><div class="wrap">
-<a class="brand" href="{up}index.html">Beacham's North America Guide, 25 years on</a>
+<a class="brand" href="{up}index.html">Beacham's North America Guide, <i>25 years on</i></a>
 <nav>{nav}</nav></div></header>
 <main class="wrap">
 {body}
 </main>
-<footer class="wrap">Legal status from the U.S. Fish and Wildlife Service ECOS database.
-See <a href="{up}methods.html">methods and sources</a>.</footer>
+<footer class="wrap">An independent follow-up study. Not affiliated with or endorsed by Gale
+or the publishers of <i>Beacham's Guide</i>. Legal status from the U.S. Fish and Wildlife Service
+ECOS database. See <a href="{up}methods.html">methods and sources</a>.</footer>
 <div id="tip" role="tooltip" hidden></div>
 <script src="{up}site.js"></script>
 </body></html>
@@ -749,6 +750,10 @@ def build_methods(con: sqlite3.Connection) -> str:
 
     return page("Methods and sources", f"""
 <h1>Methods and sources</h1>
+<p>This is an independent follow-up study. It is not affiliated with or endorsed by Gale or
+the publishers of <i>Beacham's Guide to the Endangered Species of North America</i>. The site's
+colours and typefaces nod to the 2001 guide; no artwork, photographs or logos from it are used.
+</p>
 
 <h2>Two sources, kept apart</h2>
 <p><b>The guide</b> (Beacham, Castronova and Sessine, eds., Gale Group, 2001; six volumes)

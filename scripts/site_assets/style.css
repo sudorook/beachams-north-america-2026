@@ -1,4 +1,9 @@
-/* Colour roles. Series slots s1-s5 are a categorical palette used in this
+/* The look nods to the 2001 guide: its cover blue for the masthead, its
+   green for species names, its pale blue for fact panels, a book serif for
+   running text and a bold sans for headings and labels. It borrows no
+   artwork or logo from the guide.
+
+   Colour roles. Series slots s1-s5 are a categorical palette used in this
    fixed order; the order is what keeps neighbours distinguishable under
    colour-vision deficiency, so do not reorder. s0 and s6 are neutrals. */
 :root {
@@ -8,7 +13,12 @@
   --line: #e2e1dc;
   --text: #0b0b0b;
   --text-2: #52514e;
-  --link: #1c5cab;
+  --link: #1b408a;
+  --brand: #1b408a;
+  --head: #0c7d44;
+  --panel: #d9f3fd;
+  --serif: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", "P052", Georgia, serif;
+  --sans: "Franklin Gothic Medium", "Libre Franklin", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
   --s0: #c9c8c1;
   --s1: #2a78d6;
   --s2: #eb6834;
@@ -26,6 +36,8 @@
     --text: #f0efec;
     --text-2: #c3c2b7;
     --link: #86b6ef;
+    --head: #58c78f;
+    --panel: #16303d;
     --s0: #5c5b56;
     --s1: #3987e5;
     --s2: #d95926;
@@ -41,21 +53,27 @@ body {
   margin: 0;
   background: var(--surface);
   color: var(--text);
-  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 17px/1.55 var(--serif);
 }
+/* Labels, data and controls are set in the sans, as in the guide's panels. */
+h1, h2, h3, nav, table, .tiles, .legend, .bars, .cols, .filters, .facts dt, .tags, .src,
+.crumb, figcaption, footer, details summary, .qlabel, #tip, .blk b { font-family: var(--sans); }
 .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
 a { color: var(--link); }
-header.site { border-bottom: 1px solid var(--line); }
+header.site { background: var(--brand); }
 header.site .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; padding-top: 14px; padding-bottom: 14px; }
-.brand { font-weight: 650; color: var(--text); text-decoration: none; }
+.brand { color: #fff; text-decoration: none; font-family: var(--serif); font-variant-caps: small-caps; letter-spacing: 0.04em; font-size: 19px; }
+.brand i { font-variant-caps: normal; letter-spacing: 0; }
 nav { display: flex; gap: 20px; }
-nav a { color: var(--text-2); text-decoration: none; }
-nav a[aria-current] { color: var(--text); text-decoration: underline; text-underline-offset: 5px; }
+nav { font-size: 15px; }
+nav a { color: #dbe4f6; text-decoration: none; }
+nav a:hover { color: #fff; }
+nav a[aria-current] { color: #fff; text-decoration: underline; text-underline-offset: 5px; }
 main { padding-top: 28px; padding-bottom: 40px; }
 footer { color: var(--text-2); font-size: 14px; border-top: 1px solid var(--line); padding-top: 16px; padding-bottom: 32px; }
 
-h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; }
-h2 { font-size: 20px; margin: 0 0 6px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; color: var(--head); font-weight: 700; }
+h2 { font-size: 19px; margin: 0 0 6px; font-weight: 700; }
 h3 { font-size: 15px; margin: 18px 0 4px; color: var(--text-2); font-weight: 600; }
 section { margin-top: 44px; }
 section > p, .lede { max-width: 70ch; }
@@ -64,7 +82,7 @@ main > h2 { margin-top: 36px; }
 
 /* Stat tiles */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 28px 0 0; }
-.tile { background: var(--surface-2); border-radius: 8px; padding: 14px 16px; }
+.tile { background: var(--panel); border-radius: 4px; padding: 14px 16px; }
 .tl { color: var(--text-2); font-size: 14px; }
 .tv2 { font-size: 32px; font-weight: 650; line-height: 1.2; }
 .ts { color: var(--text-2); font-size: 13px; }
@@ -81,7 +99,7 @@ main > h2 { margin-top: 36px; }
 /* Segmented bar: one whole split into parts */
 .segbar { display: flex; gap: 2px; height: 28px; margin-top: 16px; }
 .blk { border-radius: 4px; min-width: 3px; display: flex; align-items: center; padding-left: 8px; overflow: visible; white-space: nowrap; }
-.blk b { font-size: 13px; font-weight: 600; color: #0b0b0b; }
+.blk b { font-size: 13px; font-weight: 600; color: var(--text); }
 .blk.s1 b { color: #fff; }
 
 /* Horizontal stacked bars */
@@ -126,14 +144,14 @@ details.tv summary { cursor: pointer; color: var(--text-2); }
 
 /* Species page */
 .crumb { font-size: 14px; color: var(--text-2); margin: 0 0 8px; }
-.sci { color: var(--text-2); margin: 0 0 20px; }
+.sci { color: var(--text); margin: -6px 0 20px; font-size: 19px; }
 .sp { display: grid; grid-template-columns: minmax(0, 340px) 1fr; gap: 28px; align-items: start; }
 .sp:not(:has(figure)) { grid-template-columns: 1fr; }
 figure { margin: 0; }
-figure img { width: 100%; border-radius: 8px; display: block; }
+figure img { width: 100%; border-radius: 4px; display: block; }
 figcaption { font-size: 12px; color: var(--text-2); margin-top: 6px; }
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 18px; }
-.facts dt { color: var(--text-2); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 18px; background: var(--panel); padding: 12px 16px; border-radius: 4px; }
+.facts dt { color: var(--text); font-weight: 700; font-size: 14px; padding-top: 2px; }
 .facts dd { margin: 0; }
 .tags { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0 0 10px; }
 .tags li { background: var(--surface-2); border-radius: 999px; padding: 2px 10px; font-size: 13px; }
