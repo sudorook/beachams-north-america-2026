@@ -52,8 +52,9 @@ def main() -> int:
     manifest = []
     failed_required = False
     for name, url, required in REQUESTS:
-        entry = {"file": name, "url": url,
-                 "retrieved": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        entry: dict[str, object] = {
+            "file": name, "url": url,
+            "retrieved": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         try:
             body = fetch(url)
         except (urllib.error.URLError, TimeoutError) as exc:
