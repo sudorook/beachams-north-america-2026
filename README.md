@@ -25,7 +25,10 @@ copyrighted and are not part of this repository.
     python3 scripts/check_outcomes.py  # consistency checks
     python3 scripts/code_threats.py    # code the guide's threat summaries
     python3 scripts/fetch_images.py    # photographs from Wikimedia Commons and ECOS (slow, resumable)
+    python3 scripts/fetch_fedreg.py    # Federal Register summaries and rule texts (1994 on)
+    python3 scripts/explain_outcomes.py  # quote each status change's reason from its rule
     python3 scripts/build_site.py      # static report site -> site/index.html
+    python3 scripts/check_links.py     # request every external link in the site (slow, resumable)
 
 Everything goes into `data/beacham.sqlite`.
 
@@ -45,6 +48,9 @@ Everything goes into `data/beacham.sqlite`.
 - Species whose 2000 listing was later redrawn into new population segments
   are classed as restructured and kept out of the summary figures.
 - Threat categories are this project's keyword coding of the guide's text.
+- Reasons for status changes are quoted from the final rule in the Federal
+  Register (summary from the Federal Register API, text from govinfo.gov),
+  with the citation. Nothing is paraphrased.
 - Photographs come from Wikimedia Commons or, where credited to a federal
   agency, ECOS. The guide's photographs are not used.
 

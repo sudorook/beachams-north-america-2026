@@ -53,7 +53,16 @@
    documents but has no field for the recommendation, so this means reading
    the latest review PDF for each entity.
 
-10. Later, in separate labelled columns only: NatureServe ranks and IUCN
+10. ~~Quote the official reason for each status change.~~
+    `scripts/fetch_fedreg.py`, `scripts/explain_outcomes.py`. Rules before
+    1994 are not in the Federal Register API and are linked, not quoted.
+
+11. ~~Check every external link.~~ `scripts/check_links.py`. The host of the
+    five-year review and recovery plan PDFs
+    (`ecosphere-documents-production-public.s3.amazonaws.com`) has not been
+    checked yet.
+
+12. Later, in separate labelled columns only: NatureServe ranks and IUCN
     categories.
 
 ## Scope decisions made
