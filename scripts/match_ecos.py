@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Load the ECOS snapshot and match each book taxon to an ECOS species.
+"""Match each taxon named in a book account to an ECOS species.
 
-Creates two tables in the project database:
+Run load_ecos.py first. Creates the table:
 
-  ecos_entity  one row per ECOS listing entity (a species, or one population
-               of it), exactly as downloaded by fetch_ecos.py
   book_ecos    one row per taxon named in a book account, with the ECOS
                species it corresponds to and how the match was made
 
@@ -17,17 +15,15 @@ corrections/book_to_ecos.csv. The rules, in order:
   common name + listing date  renamed taxa: the common name and the listing
                               date both agree exactly, for one ECOS species
 
-Usage: match_ecos.py [--db FILE] [--ecos FILE] [--manual FILE]
+Usage: match_ecos.py [--db FILE] [--manual FILE]
 """
 
 import argparse
 import csv
 import itertools
-import json
 import re
 import sqlite3
 import sys
-from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -70,21 +66,7 @@ def clean_common(name: str | None) -> str:
     return " ".join(re.sub(r"[^a-z' ]", " ", name.replace("-", " ")).split())
 
 
-def iso_date(value: str | None) -> str | None:
-    return datetime.strptime(value, "%m-%d-%Y").date().isoformat() if value else None
-
-
 SCHEMA = """
-DROP TABLE IF EXISTS ecos_entity;
-CREATE TABLE ecos_entity (
-    id              INTEGER PRIMARY KEY,
-    species_id      INTEGER NOT NULL,  -- ECOS species profile number
-    common_name     TEXT,
-    scientific_name TEXT NOT NULL,
-    status          TEXT NOT NULL,     -- ECOS "ESA Listing Status", verbatim
-    entity_desc     TEXT,              -- population or area the status covers
-    listing_date    TEXT               -- ISO 8601
-);
 DROP TABLE IF EXISTS book_ecos;
 CREATE TABLE book_ecos (
     book_id         INTEGER NOT NULL REFERENCES book_entry(id),
@@ -100,32 +82,25 @@ CREATE TABLE book_ecos (
 def main() -> int:
     ap = argparse.ArgumentParser(description="Match book taxa to ECOS species.")
     ap.add_argument("--db", type=Path, default=ROOT / "data" / "beacham.sqlite")
-    ap.add_argument("--ecos", type=Path, default=ROOT / "data" / "ecos" / "species_all.json")
     ap.add_argument("--manual", type=Path, default=ROOT / "corrections" / "book_to_ecos.csv")
     args = ap.parse_args()
 
-    report = json.loads(args.ecos.read_text())
-    columns = [c["id"] for c in report["meta"]["columns"]]
-    expected = ["cn", "sn", "status", "desc", "listing_date"]
-    if columns[:5] != expected:
-        raise SystemExit(f"unexpected ECOS columns {columns}; expected {expected}")
-
-    entities = []
+    con = sqlite3.connect(args.db)
     primary: dict[str, set[int]] = {}   # name as ECOS prints it, synonyms dropped
     synonym: dict[str, set[int]] = {}   # any reading that uses a "(=...)" synonym
     species_names: dict[int, str] = {}
     by_common: dict[str, set[int]] = {}
     listing_dates: dict[int, set[str]] = {}
-    for cn, sn, status, desc, listed, *_ in report["data"]:
-        species_id = int(sn["url"].rsplit("/", 1)[1])
-        entities.append((species_id, cn, sn["value"], status, desc or None, iso_date(listed)))
-        species_names[species_id] = sn["value"]
+    for species_id, cn, sn, listed in con.execute(
+        "SELECT species_id, common_name, scientific_name, listing_date FROM ecos_entity"
+    ):
+        species_names[species_id] = sn
         by_common.setdefault(clean_common(cn), set()).add(species_id)
         if listed:
-            listing_dates.setdefault(species_id, set()).add(iso_date(listed))
-        main_name = clean(ALT_RE.sub(" ", sn["value"]))
+            listing_dates.setdefault(species_id, set()).add(listed)
+        main_name = clean(ALT_RE.sub(" ", sn))
         primary.setdefault(main_name, set()).add(species_id)
-        for variant in name_variants(sn["value"]) - {main_name}:
+        for variant in name_variants(sn) - {main_name}:
             synonym.setdefault(variant, set()).add(species_id)
 
     manual: dict[tuple[int, int, str], tuple[int | None, str]] = {}
@@ -138,7 +113,6 @@ def main() -> int:
                     raise SystemExit(f"{args.manual}: no ECOS species {sid} ({key})")
                 manual[key] = (sid, row["note"])
 
-    con = sqlite3.connect(args.db)
     book = con.execute(
         "SELECT id, volume, printed_page, common_name, scientific_name, listed_date "
         "FROM book_entry ORDER BY id"
@@ -177,15 +151,12 @@ def main() -> int:
 
     with con:
         con.executescript(SCHEMA)
-        con.executemany(
-            "INSERT INTO ecos_entity (species_id, common_name, scientific_name, status,"
-            " entity_desc, listing_date) VALUES (?, ?, ?, ?, ?, ?)", entities)
         con.executemany("INSERT INTO book_ecos VALUES (?, ?, ?, ?, ?)", matches)
 
     counts: dict[str, int] = {}
     for *_, method, _ in matches:
         counts[method] = counts.get(method, 0) + 1
-    print(f"ECOS entities: {len(entities)}   book taxa: {len(matches)}")
+    print(f"ECOS species: {len(species_names)}   book taxa: {len(matches)}")
     for method in ("scientific name", "ecos synonym", "common name + listing date",
                    "manual", "unmatched"):
         print(f"  {method:27} {counts.get(method, 0)}")

@@ -36,9 +36,6 @@ MAX_ROWS = 200000
 REQUESTS = [
     # Every table and column the report offers.
     ("report_info.json", BASE + ".json?pretty=true", True),
-    # The report's default columns, all entities (used by match_ecos.py).
-    ("species_all.json", BASE + "/export?" + urllib.parse.urlencode(
-        {"format": "json", "limit": str(MAX_ROWS)}), True),
     # One row per listing entity, with identifiers, agency, taxonomy and delisting.
     ("entities.json", export_url(
         "/species@id,sid,cn,sn,status_category,status,alt_status,listing_date,agency,"
