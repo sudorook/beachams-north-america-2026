@@ -1,7 +1,7 @@
 /* The look nods to the 2001 guide: its cover blue for the masthead, its
-   green for species names, its pale blue for fact panels, a book serif for
-   running text and a bold sans for headings and labels. It borrows no
-   artwork or logo from the guide.
+   green for species names and its pale blue for fact panels. Type is the
+   reader's own system sans throughout; no fonts are named or downloaded.
+   It borrows no artwork or logo from the guide.
 
    Colour roles. Series slots s1-s5 are a categorical palette used in this
    fixed order; the order is what keeps neighbours distinguishable under
@@ -17,8 +17,6 @@
   --brand: #1b408a;
   --head: #0c7d44;
   --panel: #d9f3fd;
-  --serif: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", "P052", Georgia, serif;
-  --sans: "Franklin Gothic Medium", "Libre Franklin", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
   --s0: #c9c8c1;
   --s1: #2a78d6;
   --s2: #eb6834;
@@ -53,17 +51,14 @@ body {
   margin: 0;
   background: var(--surface);
   color: var(--text);
-  font: 17px/1.55 var(--serif);
+  font: 16px/1.55 system-ui, sans-serif;
 }
-/* Labels, data and controls are set in the sans, as in the guide's panels. */
-h1, h2, h3, nav, table, .tiles, .legend, .bars, .cols, .filters, .facts dt, .tags, .src,
-.crumb, figcaption, footer, details summary, .qlabel, #tip, .blk b { font-family: var(--sans); }
 .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
 a { color: var(--link); }
 header.site { background: var(--brand); }
 header.site .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; padding-top: 14px; padding-bottom: 14px; }
-.brand { color: #fff; text-decoration: none; font-family: var(--serif); font-variant-caps: small-caps; letter-spacing: 0.04em; font-size: 19px; }
-.brand i { font-variant-caps: normal; letter-spacing: 0; }
+.brand { color: #fff; text-decoration: none; font-weight: 650; }
+.brand i { font-weight: 400; }
 nav { display: flex; gap: 20px; }
 nav { font-size: 15px; }
 nav a { color: #dbe4f6; text-decoration: none; }
@@ -144,7 +139,7 @@ details.tv summary { cursor: pointer; color: var(--text-2); }
 
 /* Species page */
 .crumb { font-size: 14px; color: var(--text-2); margin: 0 0 8px; }
-.sci { color: var(--text); margin: -6px 0 20px; font-size: 19px; }
+.sci { color: var(--text); margin: -6px 0 20px; font-size: 18px; }
 .sp { display: grid; grid-template-columns: minmax(0, 340px) 1fr; gap: 28px; align-items: start; }
 .sp:not(:has(figure)) { grid-template-columns: 1fr; }
 figure { margin: 0; }

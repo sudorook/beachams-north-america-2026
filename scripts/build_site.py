@@ -752,7 +752,7 @@ def build_methods(con: sqlite3.Connection) -> str:
 <h1>Methods and sources</h1>
 <p>This is an independent follow-up study. It is not affiliated with or endorsed by Gale or
 the publishers of <i>Beacham's Guide to the Endangered Species of North America</i>. The site's
-colours and typefaces nod to the 2001 guide; no artwork, photographs or logos from it are used.
+colours nod to the 2001 guide; no artwork, photographs or logos from it are used.
 </p>
 
 <h2>Two sources, kept apart</h2>
