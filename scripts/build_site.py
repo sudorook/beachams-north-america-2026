@@ -629,7 +629,7 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
 <dt>Today</dt><dd>{e(now)}</dd>
 <dt>Outcome</dt><dd>{e(result[:1].upper() + result[1:])}</dd>
 </dl>
-<h2>In the 2001 guide</h2>
+<h2>As printed in the 2001 guide</h2>
 <dl class="facts">
 <dt>Printed status</dt><dd>{e(status_raw or "")}</dd>
 <dt>Printed listing date</dt><dd>{e(listed_raw or "")}</dd>
@@ -637,7 +637,7 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
 <dt>Threats</dt><dd>{e(threat_text or "")}</dd>
 </dl>
 {"<ul class=tags>" + threat_tags + "</ul>" if threat_tags else ""}
-<p class="src">Volume {volume}, page {printed}.</p>
+<p class="src">Quoted from the summary that opens the account in <i>Beacham's Guide to the Endangered Species of North America</i> (Gale, 2001), volume {volume}, page {printed}.</p>
 </div></div>
 <h2>Listing entities in ECOS</h2>
 <table><thead><tr><th>Entity</th><th>Population or area</th><th>Agency</th><th>April 2000</th>
