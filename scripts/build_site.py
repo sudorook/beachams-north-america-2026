@@ -16,10 +16,12 @@ Usage: build_site.py [--db FILE] [--out DIR]
 
 import argparse
 import csv
+import re
 import shutil
 import sqlite3
 import sys
-from html import escape as e
+from datetime import datetime
+from html import escape as e, unescape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -353,7 +355,51 @@ An account covering several listed populations shows each status.</p>
 """, active="species.html")
 
 
+def tidy(text: str) -> str:
+    """Typewriter conventions of the Federal Register's plain text, as characters."""
+    text = re.sub(r"\[([a-zA-Z]+)\]", lambda m: unescape(f"&{m.group(1)};")
+                  if unescape(f"&{m.group(1)};") != f"&{m.group(1)};" else m.group(0), text)
+    return text.replace("``", "\u201c").replace("''", "\u201d")
+
+
+def long_date(iso: str) -> str:
+    return datetime.strptime(iso, "%Y-%m-%d").strftime("%B %-d, %Y")
+
+
+def has_table(con: sqlite3.Connection, name: str) -> bool:
+    return bool(con.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (name,)).fetchone())
+
+
+def cite_key(citation: str | None) -> tuple[int, int] | None:
+    parts = (citation or "").split()
+    if len(parts) >= 3 and parts[0].isdigit() and parts[2].isdigit():
+        return int(parts[0]), int(parts[2])
+    return None
+
+
+def rule_source(doc: dict) -> str:
+    """Citation line for a Federal Register document, linking the govinfo copies."""
+    links = [f'<a href="{e(doc[k])}">{label}</a>'
+             for k, label in (("pdf_url", "PDF"), ("text_url", "text")) if doc[k]]
+    return (f'<p class="src">Source: {e(doc["title"] or "")}. '
+            f'{doc["volume"]} FR {doc["start_page"]}, {long_date(doc["pub_date"])}'
+            + (f' (Federal Register document {e(doc["document_number"])})' if doc["document_number"] else "")
+            + (". Official copy at govinfo.gov: " + ", ".join(links) if links else "") + ".</p>")
+
+
 def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int:
+    con.row_factory = None
+    docs: dict[tuple[int, int], dict] = {}
+    if has_table(con, "fedreg_doc"):
+        cur = con.execute("SELECT * FROM fedreg_doc WHERE document_number IS NOT NULL")
+        cols = [c[0] for c in cur.description]
+        docs = {(r[0], r[1]): dict(zip(cols, r)) for r in cur}
+    excerpts: dict[int, list[tuple[str, int]]] = {}
+    if has_table(con, "outcome_excerpt"):
+        for entity_id, text, cut in con.execute(
+            "SELECT entity_id, excerpt, truncated FROM outcome_excerpt ORDER BY entity_id, position"
+        ):
+            excerpts.setdefault(entity_id, []).append((text, cut))
     images = {
         book_id: (source, file_page, author, licence, local, taxon, category)
         for book_id, source, file_page, author, licence, local, taxon, category in con.execute(
@@ -386,7 +432,8 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
                       f'<figcaption>{e(credit)}. <a href="{e(file_page or "")}">{e(source)}</a>.'
                       f"{broader}</figcaption></figure>")
 
-        entity_rows, histories, documents = [], [], []
+        entity_rows, histories, documents, reasons = [], [], [], []
+        listed_why: dict[tuple[int, int], str] = {}
         for (entity_id, species_id, ecos_common, ecos_sci, desc, e2000, enow, outcome, when,
              cite, reason, agency) in con.execute(
             "SELECT c.entity_id, c.species_id, e.common_name, e.scientific_name, e.entity_desc, "
@@ -407,16 +454,50 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
                 f"<td>{e(e2000 or 'Not yet a listed entity')}</td><td>{e(enow or '')}</td>"
                 f"<td>{e(what)}</td></tr>")
             rules = con.execute(
-                "SELECT pub_date, action_type, action_option, citation, url FROM ecos_action "
-                "WHERE entity_id = ? AND pub_type = 'Final' AND action_type IN ('Listing', "
-                "'Downlisting', 'Uplisting', 'Delisting', 'Experimental Pop Designation (10j)', "
-                "'4e', 'Revision of Entity') ORDER BY pub_date", (entity_id,)).fetchall()
-            if rules:
-                items = "".join(
-                    f"<li>{e(d or '')}: {e(kind)}{' (' + e(opt) + ')' if opt else ''}, "
-                    + (f'<a href="{e(url)}">{e(cit or "rule")}</a>' if url else e(cit or ""))
-                    + "</li>" for d, kind, opt, cit, url in rules)
-                histories.append(f"<h3>{e(desc or 'Wherever found')}</h3><ul>{items}</ul>")
+                "SELECT pub_date, pub_type, action_type, action_option, citation, url "
+                "FROM ecos_action WHERE entity_id = ? AND ((pub_type = 'Final' AND action_type IN "
+                "('Listing', 'Downlisting', 'Uplisting', 'Delisting', "
+                "'Experimental Pop Designation (10j)', '4e', 'Revision of Entity')) "
+                "OR pub_type = 'Withdrawal') GROUP BY pub_date, citation, action_type "
+                "ORDER BY pub_date", (entity_id,)).fetchall()
+            items = []
+            for d, pub_type, kind, opt, cit, url in rules:
+                kind = f"Withdrawal ({kind.lower()})" if pub_type == "Withdrawal" else kind
+                item = (f"<li>{e(d or '')}: {e(kind)}{' (' + e(opt) + ')' if opt else ''}, "
+                        + (f'<a href="{e(url)}">{e(cit or "rule")}</a>' if url else e(cit or "")))
+                doc = docs.get(cite_key(cit) or (0, 0))
+                if doc and doc["abstract"]:
+                    item += (f"<details><summary>The rule's summary</summary>"
+                             f"<blockquote>{e(tidy(doc['abstract']))}</blockquote>"
+                             f"{rule_source(doc)}</details>")
+                    # Why the entity was listed: its first final listing rule.
+                    if kind == "Listing" and e2000 and outcome == UNCHANGED and not any(
+                            k == "Listing" and (dd or "") < (d or "") for dd, _, k, *_ in rules):
+                        listed_why[cite_key(cit)] = (
+                            f"<blockquote>{e(tidy(doc['abstract']))}</blockquote>{rule_source(doc)}")
+                items.append(item + "</li>")
+            if items:
+                histories.append(f"<h3>{e(desc or 'Wherever found')}</h3><ul>{''.join(items)}</ul>")
+
+            doc = docs.get(cite_key(cite) or (0, 0))
+            if not doc and outcome and outcome != UNCHANGED:
+                # No rule recorded for the change: a withdrawn listing explains it.
+                doc = next((docs[cite_key(cit)] for d, pub_type, _, _, cit, _ in reversed(rules)
+                            if pub_type == "Withdrawal" and (d or "") >= "2000-04-01"
+                            and cite_key(cit) in docs), None)
+            if outcome and outcome != UNCHANGED and doc:
+                block = (f"<h3>{e(ecos_common or ecos_sci)}: {e(desc or 'wherever found')}</h3>"
+                         f"<p>{e(LABEL.get(outcome, outcome))}; see the document published "
+                         f"{long_date(doc['pub_date'])}"
+                         + (f". ECOS records the reason as: {e(reason)}" if reason else "") + ".</p>")
+                if doc["abstract"]:
+                    block += (f"<p class=\"qlabel\">The rule's summary:</p>"
+                              f"<blockquote>{e(tidy(doc['abstract']))}</blockquote>")
+                if excerpts.get(entity_id):
+                    block += ("<p class=\"qlabel\">From the rule's findings:</p>" + "".join(
+                        f"<blockquote>{e(tidy(text))}{' […]' if cut else ''}</blockquote>"
+                        for text, cut in excerpts[entity_id]))
+                reasons.append(block + rule_source(doc))
             for doc_type, title, date, url in con.execute(
                 "SELECT doc_type, title, max(doc_date), url FROM ecos_document WHERE entity_id = ? "
                 "AND doc_type IN ('Five Year Review', 'Recovery Plan') GROUP BY doc_type",
@@ -424,7 +505,7 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
             ):
                 documents.append(
                     f'<li>Latest {e(doc_type.lower())} ({e(date or "undated")}): '
-                    f'<a href="{e(url or "")}">{e(title or doc_type)}</a></li>')
+                    f'<a href="{e((url or "").replace(" ", "%20"))}">{e(title or doc_type)}</a></li>')
 
         match = con.execute(
             "SELECT group_concat(DISTINCT method), group_concat(DISTINCT note) FROM book_ecos "
@@ -462,6 +543,10 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
 <h2>Listing entities in ECOS</h2>
 <table><thead><tr><th>Entity</th><th>Population or area</th><th>Agency</th><th>April 2000</th>
 <th>Today</th><th>Outcome</th></tr></thead><tbody>{"".join(entity_rows)}</tbody></table>
+{"<h2>Why the status changed</h2><p class=src>Quoted from the Federal Register document that made the change."
+  "</p>" + "".join(reasons) if reasons else ""}
+{"<h2>Why it was listed</h2><p class=src>The summary of the final listing rule, quoted.</p>"
+  + "".join(listed_why.values()) if listed_why and not reasons else ""}
 {"<h2>Final rules</h2>" + "".join(histories) if histories else ""}
 {"<h2>Documents</h2><ul>" + "".join(documents) + "</ul>" if documents else ""}
 {"<p class=src>" + " ".join(notes) + "</p>" if notes else ""}
@@ -495,6 +580,30 @@ def build_methods(con: sqlite3.Connection) -> str:
         "GROUP BY b.id ORDER BY b.id").fetchall()
     threat_counts = con.execute(
         "SELECT category, count(*) FROM book_threat GROUP BY 1 ORDER BY 2 DESC").fetchall()
+    why = {"docs": 0, "cites": 0, "explained": 0, "changed": 0, "excerpted": 0}
+    if has_table(con, "fedreg_doc"):
+        why["cites"], why["docs"] = con.execute(
+            "SELECT count(*), count(document_number) FROM fedreg_doc").fetchone()
+        why["changed"], why["explained"] = con.execute(
+            "SELECT count(*), count(f.abstract) FROM cohort_entity c LEFT JOIN fedreg_doc f "
+            "ON c.outcome_rule || ' ' LIKE f.volume || ' FR ' || f.start_page || ' %' "
+            "WHERE c.outcome <> 'unchanged' AND c.status_2000 IS NOT NULL").fetchone()
+    if has_table(con, "outcome_excerpt"):
+        why["excerpted"] = con.execute(
+            "SELECT count(DISTINCT entity_id) FROM outcome_excerpt").fetchone()[0]
+    links_html = ""
+    if has_table(con, "link_check"):
+        rows = con.execute(
+            "SELECT host, sum(status BETWEEN 200 AND 299 AND coalesce(note, '') NOT LIKE 'soft:%'), "
+            "sum(coalesce(note, '') LIKE 'soft:%'), sum(status >= 400), sum(status IS NULL), "
+            "max(substr(checked_at, 1, 10)) FROM link_check GROUP BY host ORDER BY host").fetchall()
+        links_html = (
+            "<h2>Link check</h2><p>Every external link in this site is requested by "
+            "<code>scripts/check_links.py</code>. ECOS species pages answer for any species "
+            "number, so they are counted separately as unverifiable; their numbers come from "
+            "the ECOS snapshot itself.</p>"
+            + table(["Host", "Answered", "Unverifiable", "Broken", "Not checked", "Last checked"],
+                    [[h, a or 0, sft or 0, br or 0, un or 0, d] for h, a, sft, br, un, d in rows]))
     species_level = con.execute(
         "SELECT count(*) FROM species_image WHERE category IS NOT NULL "
         "AND taxon LIKE '% % %' AND category NOT LIKE '% % %'").fetchone()[0] if con.execute(
@@ -566,6 +675,24 @@ from the status set by the rule in force in April 2000.</p>
 <h2>Threat categories</h2>
 <p>Number of accounts whose threat summary falls in each category.</p>
 {table(["Category", "Accounts"], [list(r) for r in threat_counts])}
+
+<h2>Reasons for status changes</h2>
+<p>Reasons are quoted, never paraphrased. For each final rule ECOS cites, the Federal Register
+record (title and published summary) comes from the Federal Register API, and the full text of
+rules that changed a status after April 2000 from govinfo.gov. Each quotation carries the rule's
+title, citation and date, with links to the official copy.</p>
+<ul>
+<li>{why["docs"]} of {why["cites"]} final rules and withdrawals published since 1994 were found in
+the API, which does not go back further; older rules are linked but not quoted.</li>
+<li>{why["explained"]} of {why["changed"]} entities whose status changed have the rule's summary
+on their page, and {why["excerpted"]} also have one or two paragraphs from the rule's findings.</li>
+<li>The findings paragraphs are chosen by a fixed rule (<code>scripts/explain_outcomes.py</code>):
+they must state a finding and, where a rule covers several entities, name the entity; paragraphs
+in the rule's determination section rank first. They are a selection, not the whole reasoning;
+the linked rule is the authority.</li>
+<li>Five-year reviews and recovery plans are linked from each page but not quoted.</li>
+</ul>
+{links_html}
 
 <h2>Photographs</h2>
 <p>None of the guide's photographs are used. Photographs come from Wikimedia Commons, taken
