@@ -23,6 +23,7 @@ import sys
 from datetime import datetime
 from html import escape as e, unescape
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
 CUTOFF = "2000-04-01"
@@ -86,8 +87,14 @@ See <a href="{up}methods.html">methods and sources</a>.</footer>
 """
 
 
+def outcome_href(key: str) -> str:
+    """The species list, filtered to one outcome."""
+    return "species.html?r=" + quote(key)
+
+
 def legend(keys: list[str]) -> str:
-    items = "".join(f'<li><span class="sw {CLASS[k]}"></span>{e(LABEL[k])}</li>' for k in keys)
+    items = "".join(f'<li><span class="sw {CLASS[k]}"></span>'
+                    f'<a href="{outcome_href(k)}">{e(LABEL[k])}</a></li>' for k in keys)
     return f'<ul class="legend">{items}</ul>'
 
 
@@ -149,24 +156,30 @@ def build_index(con: sqlite3.Connection) -> str:
         return by_outcome.get(key, 0)
 
     tiles = "".join(
-        f'<div class="tile"><div class="tl">{e(label)}</div><div class="tv2">{value}</div>'
-        f'<div class="ts">{e(sub)}</div></div>'
-        for label, value, sub in [
+        f'<a class="tile" href="{href}"><div class="tl">{e(label)}</div>'
+        f'<div class="tv2">{value}</div><div class="ts">{e(sub)}</div></a>'
+        for label, value, sub, href in [
             ("Listing entities followed", f"{total:,}",
-             f"Endangered or Threatened in April 2000, from {accounts:,} book accounts"),
-            ("Status unchanged", pct(unchanged, total), f"{unchanged:,} entities"),
+             f"Endangered or Threatened in April 2000, from {accounts:,} book accounts",
+             "species.html"),
+            ("Status changed", f"{total - unchanged}",
+             pct(total - unchanged, total) + " of entities; see each species for the reason",
+             "species.html?r=changed"),
             ("Delisted as recovered", f"{n('delisted: recovered')}",
-             pct(n("delisted: recovered"), total) + " of entities"),
+             pct(n("delisted: recovered"), total) + " of entities",
+             outcome_href("delisted: recovered")),
             ("Delisted as extinct", f"{n('delisted: extinct')}",
-             pct(n("delisted: extinct"), total) + " of entities"),
+             pct(n("delisted: extinct"), total) + " of entities",
+             outcome_href("delisted: extinct")),
         ])
 
     # Figure 1: the whole cohort as one segmented bar.
     parts = [(UNCHANGED, unchanged)] + [(k, n(k)) for k in changed_keys]
     blocks = "".join(
-        f'<span class="blk {CLASS[k]}" style="flex:{v} 1 0" tabindex="0" '
-        f'data-tip="{e(LABEL[k])}: {v:,} of {total:,} entities ({pct(v, total)})">'
-        f'{"<b>" + pct(v, total) + "</b>" if v / total > 0.04 else ""}</span>'
+        f'<a class="blk {CLASS[k]}" style="flex:{v} 1 0" href="{outcome_href(k)}" '
+        f'data-tip="{e(LABEL[k])}: {v:,} of {total:,} entities ({pct(v, total)}). '
+        f'Select to list them.">'
+        f'{"<b>" + pct(v, total) + "</b>" if v / total > 0.04 else ""}</a>'
         for k, v in parts)
     fig1 = (f'<div class="segbar" role="img" aria-label="Outcome of {total:,} listing entities">'
             f"{blocks}</div>" + legend([k for k, _ in parts])
@@ -266,7 +279,8 @@ status recorded by the U.S. Fish and Wildlife Service.</p>
 
 <section><h2>Status today</h2>
 <p>Each listing entity (a species, subspecies or population listed in its own right) that
-was Endangered or Threatened in April 2000, by its status today.</p>
+was Endangered or Threatened in April 2000, by its status today. Select an outcome to list its species; each species page gives the reason
+for the change, quoted from the rule that made it.</p>
 {fig1}</section>
 
 <section><h2>Change by taxonomic group</h2>
@@ -325,30 +339,40 @@ def taxon_status(con: sqlite3.Connection) -> dict[int, tuple[str, str, str]]:
 def build_species_table(con: sqlite3.Connection, status: dict) -> str:
     rows = []
     results, groups = set(), []
+    changed_keys = {key for key, _, _ in OUTCOMES}
+    years = dict(con.execute(
+        "SELECT book_id, group_concat(DISTINCT substr(outcome_date, 1, 4)) FROM cohort_entity "
+        "WHERE in_cohort AND outcome <> 'unchanged' AND outcome_date IS NOT NULL GROUP BY book_id"))
     for book_id, volume, printed, common, sci, group in con.execute(
         "SELECT id, volume, printed_page, common_name, scientific_name, taxon_group "
         "FROM book_entry ORDER BY id"
     ):
         s2000, now, result = status.get(book_id, ("", "", "unmatched"))
-        results.add(result)
+        parts = [r.strip() for r in result.split(";")]
+        results.update(parts)
+        changed = any(r in changed_keys for r in parts)
+        when = f" ({years[book_id].replace(',', ', ')})" if changed and book_id in years else ""
         if group not in groups:
             groups.append(group)
         rows.append(
-            f'<tr data-g="{e(group)}" data-r="{e(result)}">'
+            f'<tr data-g="{e(group)}" data-r="{e("|".join(parts))}"'
+            f'{" data-c=1" if changed else ""}>'
             f'<td><a href="species/{volume}-{printed}.html">{e(common or sci)}</a></td>'
             f"<td><i>{e(sci)}</i></td><td>{e(group)}</td><td>{e(s2000)}</td>"
-            f"<td>{e(now)}</td><td>{e(result[:1].upper() + result[1:])}</td></tr>")
+            f"<td>{e(now)}</td><td>{e(result[:1].upper() + result[1:] + when)}</td></tr>")
     options_g = "".join(f"<option>{e(g)}</option>" for g in groups)
     options_r = "".join(
         f'<option value="{e(r)}">{e(r[:1].upper() + r[1:])}</option>' for r in sorted(results))
     return page("All species", f"""
 <h1>All {len(rows):,} accounts in the guide</h1>
 <p>Status in April 2000 and today is the Endangered Species Act status recorded by ECOS.
-An account covering several listed populations shows each status.</p>
+An account covering several listed populations shows each status. For a species whose status
+changed, its page gives the reason, quoted from the rule that made the change.</p>
 <div class="filters">
 <input id="q" type="search" placeholder="Search by name" aria-label="Search by name">
 <select id="fg" aria-label="Group"><option value="">All groups</option>{options_g}</select>
-<select id="fr" aria-label="Outcome"><option value="">All outcomes</option>{options_r}</select>
+<select id="fr" aria-label="Outcome"><option value="">All outcomes</option>
+<option value="changed">Any status change</option>{options_r}</select>
 <span id="count"></span></div>
 <table id="species"><thead><tr><th>Common name</th><th>Scientific name (2001)</th>
 <th>Group</th><th>April 2000</th><th>Today</th><th>Outcome</th></tr></thead>

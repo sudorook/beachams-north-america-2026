@@ -37,12 +37,21 @@
     rows.forEach(function (r, i) {
       var ok = (!needle || text[i].indexOf(needle) !== -1) &&
                (!fg.value || r.dataset.g === fg.value) &&
-               (!fr.value || r.dataset.r === fr.value);
+               (!fr.value || (fr.value === "changed" ? r.dataset.c === "1" :
+                 r.dataset.r.split("|").indexOf(fr.value) !== -1));
       r.hidden = !ok;
       if (ok) shown++;
     });
     count.textContent = shown + " of " + rows.length;
   }
+  // Links from the summary page arrive as species.html?r=<outcome>&g=<group>.
+  var params = new URLSearchParams(window.location.search);
+  [[fr, "r"], [fg, "g"]].forEach(function (pair) {
+    var want = params.get(pair[1]);
+    if (want && Array.prototype.some.call(pair[0].options, function (o) { return o.value === want || o.text === want; })) {
+      pair[0].value = want;
+    }
+  });
   q.addEventListener("input", apply);
   fg.addEventListener("change", apply);
   fr.addEventListener("change", apply);
