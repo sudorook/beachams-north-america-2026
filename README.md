@@ -35,6 +35,15 @@ copyrighted and are not part of this repository.
 
 Everything goes into `data/beacham.sqlite`.
 
+## Publishing
+
+    scripts/publish.sh --dry-run   # build and stage, push nothing
+    scripts/publish.sh             # push site/ to the gh-pages branch of origin
+
+The site is published as a single commit that replaces the `gh-pages`
+branch each time. Only the generated site is published; the PDFs and the
+database stay local.
+
 ## Sources and definitions
 
 - **The book** supplies the list of accounts, and each account's threats,
