@@ -111,7 +111,7 @@ def stacked_rows(rows: list[tuple[str, int, dict[str, int]]], keys: list[str],
     row's total, on a common scale, so rows of different size compare.
     """
     top = max((sum(counts.values()) / total for _, total, counts in rows if total), default=0)
-    scale = 100 / (top * 1.18) if top else 1
+    scale = 1 / (top * 1.25) if top else 1  # the longest bar leaves room for its label
     out = []
     for label, total, counts in rows:
         changed = sum(counts.values())
@@ -377,7 +377,7 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
         if book_id in images:
             source, file_page, author, licence, local = images[book_id]
             credit = ", ".join(filter(None, [author, licence]))
-            figure = (f'<figure><img src="../img/{e(local)}" alt="{e(common or sci)}" loading="lazy">'
+            figure = (f'<figure><img src="../img/{e(local)}" alt="{e(common or sci)}">'
                       f'<figcaption>{e(credit)}. <a href="{e(file_page or "")}">{e(source)}</a>'
                       f"</figcaption></figure>")
 
