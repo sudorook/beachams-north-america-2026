@@ -223,7 +223,7 @@ def split_names(titles: list[str]) -> tuple[str | None, list[str]]:
     return (join_name(common).rstrip(";,") or None), scientific
 
 
-def normalise_status(raw: str | None) -> str | None:
+def normalize_status(raw: str | None) -> str | None:
     """Collapse the status text to one category, or None if it needs a human."""
     if not raw:
         return None
@@ -323,7 +323,7 @@ def extract_volume(pdf: Path) -> list[dict]:
             row["title_raw"] = " | ".join(titles)
             row["common_name"], scientific = split_names(titles)
             row["scientific_name"] = "; ".join(scientific) or None
-            row["status"] = normalise_status(row.get("status_raw"))
+            row["status"] = normalize_status(row.get("status_raw"))
             row["listed_date"], listed_note = parse_date(row.get("listed_raw"))
             row["delisted_date"], _ = parse_date(row.get("delisted_raw"))
 
@@ -388,7 +388,7 @@ CREATE TABLE book_entry (
     title_raw        TEXT,   -- name lines as printed, joined with ' | '
     common_name      TEXT,
     scientific_name  TEXT,   -- as printed; '; '-separated if the account covers two taxa
-    status           TEXT,   -- normalised; NULL or 'Mixed' needs manual review
+    status           TEXT,   -- normalized; NULL or 'Mixed' needs manual review
     status_raw       TEXT,
     listed_date      TEXT,   -- ISO 8601
     listed_raw       TEXT,
@@ -403,7 +403,7 @@ CREATE TABLE book_entry (
     host_plant       TEXT,
     threats          TEXT,
     range            TEXT,
-    other            TEXT,   -- repeated or unrecognised summary rows
+    other            TEXT,   -- repeated or unrecognized summary rows
     review_reason    TEXT,   -- non-NULL when the row should be checked by hand
     corrected        TEXT    -- columns changed by corrections/book_entry.csv, with the printed value
 );

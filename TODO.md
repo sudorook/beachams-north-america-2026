@@ -43,7 +43,7 @@
 
 6. ~~Code the Threats text into fixed categories.~~ `scripts/code_threats.py`.
 
-7. ~~Species images from Wikimedia Commons, with licence and author.~~
+7. ~~Species images from Wikimedia Commons, with license and author.~~
    `scripts/fetch_images.py`.
 
 8. ~~Report.~~ `scripts/build_site.py` builds a static site with summary
@@ -61,12 +61,12 @@
     links answered on 2026-12-05; ECOS species pages (1,254) answer for any
     species number, so they are counted as unverifiable.
 
-12. Later, in separate labelled columns only: NatureServe ranks and IUCN
+12. Later, in separate labeled columns only: NatureServe ranks and IUCN
     categories.
 
 ## Scope decisions made
 
 - One row per listed entity; multi-population accounts are split.
-- Accounts not Endangered or Threatened in April 2000 are kept and labelled.
+- Accounts not Endangered or Threatened in April 2000 are kept and labeled.
 - NMFS-managed species are included.
 - Redrawn listings are reported as restructured, outside the summary figures.

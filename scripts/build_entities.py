@@ -32,7 +32,7 @@ Outcome, for entities Endangered or Threatened in April 2000 (`in_cohort`):
     no longer listed, no delisting  ECOS no longer carries the entity as
       recorded                      listed and records no delisting
 
-The table `taxon_outcome` summarises each book taxon. A taxon is
+The table `taxon_outcome` summarizes each book taxon. A taxon is
 `restructured` when FWS or NMFS redrew its 2000 listing into new population
 segments afterwards: either no entity of 2000 survives in ECOS (green sea
 turtle), or a segment created later carries a listing date from before the

@@ -162,7 +162,7 @@ def main() -> int:
             if finding < 3 or not (named or alone):
                 continue
             # The rule's Determination section outranks the rest; long
-            # paragraphs are slightly penalised.
+            # paragraphs are slightly penalized.
             score = finding + (3 if named else 0) + (3 if deciding else 0) - len(para) / 4000
             scored.append((score, pos, para, named))
         best = sorted(sorted(scored, reverse=True)[:MAX_EXCERPTS], key=lambda s: s[1])

@@ -3,9 +3,9 @@
    reader's own system sans throughout; no fonts are named or downloaded.
    It borrows no artwork or logo from the guide.
 
-   Colour roles. Series slots s1-s5 are a categorical palette used in this
-   fixed order; the order is what keeps neighbours distinguishable under
-   colour-vision deficiency, so do not reorder. s0 and s6 are neutrals. */
+   Color roles. Series slots s1-s5 are a categorical palette used in this
+   fixed order; the order is what keeps neighbors distinguishable under
+   color-vision deficiency, so do not reorder. s0 and s6 are neutrals. */
 :root {
   color-scheme: light;
   --surface: #fcfcfb;
@@ -82,7 +82,7 @@ main > h2 { margin-top: 36px; }
 .tv2 { font-size: 32px; font-weight: 650; line-height: 1.2; }
 .ts { color: var(--text-2); font-size: 13px; }
 
-/* Series colours */
+/* Series colors */
 .s0 { background: var(--s0); } .s1 { background: var(--s1); } .s2 { background: var(--s2); }
 .s3 { background: var(--s3); } .s4 { background: var(--s4); } .s5 { background: var(--s5); }
 .s6 { background: var(--s6); }

@@ -8,7 +8,7 @@ table `link_check`. Written to be a polite client:
   - HEAD requests (a one-byte ranged GET only where HEAD is refused);
   - Wikimedia Commons file pages are checked 50 at a time through its API
     instead of one page load each;
-  - Retry-After is honoured, and a host that keeps answering 403 or 429 is
+  - Retry-After is honored, and a host that keeps answering 403 or 429 is
     left alone for the rest of the run;
   - results are kept, so a second run only asks about links not yet checked
     (--recheck asks again about the ones that failed).

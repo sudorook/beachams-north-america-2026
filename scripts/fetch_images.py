@@ -15,7 +15,7 @@ Sources, in order:
 The guide's own photographs are copyrighted and are never used.
 
 Creates the table `species_image` and saves thumbnails under data/images/.
-Each row records the file page, author and licence for attribution. The run
+Each row records the file page, author and license for attribution. The run
 is resumable: taxa already looked up are skipped unless --refresh is given.
 
 Usage: fetch_images.py [--db FILE] [--out DIR] [--refresh] [--limit N]
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS species_image (
     file_page  TEXT,     -- page describing the image
     image_url  TEXT,     -- thumbnail that was downloaded
     author     TEXT,
-    licence    TEXT,
+    license    TEXT,
     local_file TEXT,     -- file name under data/images/
     category   TEXT,     -- Commons category the photograph was taken from
     PRIMARY KEY (book_id, taxon)
@@ -122,7 +122,7 @@ def commons_photo(name: str, words: set[str]) -> dict | None:
             "file_page": info.get("descriptionurl"),
             "image_url": info["thumburl"],
             "author": plain(meta.get("Artist", {}).get("value")),
-            "licence": plain(meta.get("LicenseShortName", {}).get("value")),
+            "license": plain(meta.get("LicenseShortName", {}).get("value")),
         }
     return None
 
@@ -227,7 +227,7 @@ def main() -> int:
                     found = {
                         "source": "FWS ECOS", "file_page": f"{ECOS}/ecp/species/{species_id}",
                         "image_url": ECOS + row[0] if row[0].startswith("/") else row[0],
-                        "author": row[1], "licence": "Public domain (U.S. federal government work)",
+                        "author": row[1], "license": "Public domain (U.S. federal government work)",
                     }
                     break
 
@@ -246,7 +246,7 @@ def main() -> int:
             con.execute(
                 "INSERT OR REPLACE INTO species_image VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (book_id, taxon, found.get("source"), found.get("file_page"),
-                 found.get("image_url"), found.get("author"), found.get("licence"), local,
+                 found.get("image_url"), found.get("author"), found.get("license"), local,
                  found.get("category")))
         if looked_up % 50 == 0:
             print(f"  {looked_up} looked up", flush=True)

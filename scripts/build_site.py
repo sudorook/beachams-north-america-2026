@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CUTOFF = "2000-04-01"
 
 # Outcome classes in display order: (key in the database, label, CSS class).
-# Colours are categorical slots assigned in this fixed order (see style.css).
+# Colors are categorical slots assigned in this fixed order (see style.css).
 OUTCOMES = [
     ("delisted: recovered", "Delisted: recovered", "s1"),
     ("downlisted", "Downlisted to Threatened", "s2"),
@@ -493,9 +493,9 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
         ):
             excerpts.setdefault(entity_id, []).append((text, cut))
     images = {
-        book_id: (source, file_page, author, licence, local, taxon, category)
-        for book_id, source, file_page, author, licence, local, taxon, category in con.execute(
-            "SELECT book_id, source, file_page, author, licence, local_file, taxon, category "
+        book_id: (source, file_page, author, license, local, taxon, category)
+        for book_id, source, file_page, author, license, local, taxon, category in con.execute(
+            "SELECT book_id, source, file_page, author, license, local_file, taxon, category "
             "FROM species_image WHERE local_file IS NOT NULL GROUP BY book_id")
     } if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'species_image'").fetchone() else {}
     threats: dict[int, list[str]] = {}
@@ -513,8 +513,8 @@ def build_species_pages(con: sqlite3.Connection, out: Path, status: dict) -> int
         s2000, now, result = status.get(book_id, ("", "", "unmatched"))
         figure = ""
         if book_id in images:
-            source, file_page, author, licence, local, taxon, category = images[book_id]
-            credit = ", ".join(filter(None, [author, licence]))
+            source, file_page, author, license, local, taxon, category = images[book_id]
+            credit = ", ".join(filter(None, [author, license]))
             # A subspecies or variety with no category of its own shows the species.
             broader = (f" Filed under the species <i>{e(category)}</i>; it may show "
                        f"another subspecies or variety."
@@ -751,9 +751,7 @@ def build_methods(con: sqlite3.Connection) -> str:
     return page("Methods and sources", f"""
 <h1>Methods and sources</h1>
 <p>This is an independent follow-up study. It is not affiliated with or endorsed by Gale or
-the publishers of <i>Beacham's Guide to the Endangered Species of North America</i>. The site's
-colours nod to the 2001 guide; no artwork, photographs or logos from it are used.
-</p>
+the publishers of <i>Beacham's Guide to the Endangered Species of North America</i>.</p>
 
 <h2>Two sources, kept apart</h2>
 <p><b>The guide</b> (Beacham, Castronova and Sessine, eds., Gale Group, 2001; six volumes)
@@ -836,7 +834,7 @@ the linked rule is the authority.</li>
 <h2>Photographs</h2>
 <p>None of the guide's photographs are used. Photographs come from Wikimedia Commons, taken
 from the category named for the taxon, or from ECOS where it credits a U.S. federal agency.
-Author and licence are shown under each image. Where Commons has no category for a subspecies
+Author and license are shown under each image. Where Commons has no category for a subspecies
 or variety, the photograph comes from the species category and may show another subspecies;
 the caption says so ({species_level} taxa).</p>
 {table(["Source", "Taxa"], [list(r) for r in images]) if images else ""}
