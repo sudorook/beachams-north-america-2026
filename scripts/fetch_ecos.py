@@ -24,16 +24,15 @@ ROOT = Path(__file__).resolve().parent.parent
 BASE = "https://ecos.fws.gov/ecp/pullreports/catalog/species/report/species"
 
 # (file name, URL, required). The export with no `columns` parameter returns
-# the report's default columns; the metadata request lists every column path
-# the report offers, which is not documented anywhere else.
+# the report's default columns; the report-information request lists every
+# table and column the report offers, which is not documented anywhere else.
 REQUESTS = [
     ("species_all.json", BASE + "/export?" + urllib.parse.urlencode(
         {"format": "json", "limit": "100000"}), True),
     ("species_listed.json", BASE + "/export?" + urllib.parse.urlencode(
         {"format": "json", "limit": "100000",
          "filter": "/species@status_category = 'Listed'"}), True),
-    ("report_metadata.xml", BASE, False),
-    ("report_metadata.json", BASE + "?format=json", False),
+    ("report_info.json", BASE + ".json?pretty=true", False),
 ]
 
 
