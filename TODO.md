@@ -57,10 +57,9 @@
     `scripts/fetch_fedreg.py`, `scripts/explain_outcomes.py`. Rules before
     1994 are not in the Federal Register API and are linked, not quoted.
 
-11. ~~Check every external link.~~ `scripts/check_links.py`. The host of the
-    five-year review and recovery plan PDFs
-    (`ecosphere-documents-production-public.s3.amazonaws.com`) has not been
-    checked yet.
+11. ~~Check every external link.~~ `scripts/check_links.py`. All 5,002
+    links answered on 2026-12-05; ECOS species pages (1,254) answer for any
+    species number, so they are counted as unverifiable.
 
 12. Later, in separate labelled columns only: NatureServe ranks and IUCN
     categories.
