@@ -1,3 +1,16 @@
+// Small screens: the menu button shows and hides the navigation links.
+(function () {
+  document.documentElement.classList.add("js");
+  var button = document.querySelector(".menu"), nav = document.getElementById("nav");
+  if (!button || !nav) return;
+  function set(open) {
+    nav.classList.toggle("open", open);
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  button.addEventListener("click", function () { set(!nav.classList.contains("open")); });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") set(false); });
+})();
+
 // Tooltip for chart marks: any element with data-tip, on hover or keyboard focus.
 (function () {
   var tip = document.getElementById("tip");

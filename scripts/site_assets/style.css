@@ -60,12 +60,13 @@ header.site .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: 
 .brand { color: #fff; text-decoration: none; font-weight: 650; }
 .brand i { font-weight: 400; }
 nav { display: flex; gap: 20px; }
+.menu { display: none; }
 nav { font-size: 15px; }
 nav a { color: #dbe4f6; text-decoration: none; }
 nav a:hover { color: #fff; }
 nav a[aria-current] { color: #fff; text-decoration: underline; text-underline-offset: 5px; }
-main { padding-top: 28px; padding-bottom: 40px; }
-footer { color: var(--text-2); font-size: 14px; border-top: 1px solid var(--line); padding-top: 16px; padding-bottom: 32px; }
+main.wrap { padding-top: 44px; padding-bottom: 40px; }
+footer.wrap { color: var(--text-2); font-size: 14px; border-top: 1px solid var(--line); padding-top: 16px; padding-bottom: 32px; }
 
 h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; color: var(--head); font-weight: 700; }
 h2 { font-size: 19px; margin: 0 0 6px; font-weight: 700; }
@@ -153,6 +154,17 @@ figcaption { font-size: 12px; color: var(--text-2); margin-top: 6px; }
 .src { font-size: 13px; color: var(--text-2); }
 
 @media (max-width: 640px) {
+  /* Title bar with a menu button; the links drop down below it. Without
+     scripting the button is not shown and the links simply stack. */
+  header.site .wrap { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding-top: 10px; padding-bottom: 10px; }
+  main.wrap { padding-top: 28px; }
+  nav { grid-column: 1 / -1; flex-direction: column; gap: 0; font-size: 16px; }
+  nav a { padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, 0.18); }
+  nav a:first-child { margin-top: 10px; }
+  .js .menu { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -10px; background: none; border: 0; border-radius: 6px; color: #fff; cursor: pointer; }
+  .js .menu:focus-visible { outline: 2px solid #fff; }
+  .js nav { display: none; }
+  .js nav.open { display: flex; }
   .row { grid-template-columns: 1fr; gap: 2px; }
   .rl { text-align: left; }
   .sp { grid-template-columns: 1fr; }
