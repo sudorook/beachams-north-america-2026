@@ -6,6 +6,7 @@ Tables, holding the ECOS values verbatim apart from ISO dates:
   ecos_entity  one row per listing entity: a species, or one population of it
   ecos_action  one row per Federal Register action per entity; the dated
                record of listings, reclassifications and delistings
+  ecos_document  five-year reviews, recovery plans and status assessments
   ecos_image   FWS photographs with their stated source
 
 ECOS defines `listing_date` as the effective date of the listing in Title 50
@@ -66,6 +67,17 @@ CREATE TABLE ecos_action (
 );
 CREATE INDEX ecos_action_entity ON ecos_action(entity_id);
 
+DROP TABLE IF EXISTS ecos_document;
+CREATE TABLE ecos_document (
+    entity_id  INTEGER NOT NULL REFERENCES ecos_entity(entity_id),
+    doc_type   TEXT NOT NULL,        -- Five Year Review, Recovery Plan, ...
+    qualifier  TEXT,                 -- Final, Draft, version
+    title      TEXT,
+    doc_date   TEXT,                 -- ISO 8601
+    url        TEXT
+);
+CREATE INDEX ecos_document_entity ON ecos_document(entity_id);
+
 DROP TABLE IF EXISTS ecos_image;
 CREATE TABLE ecos_image (
     entity_id  INTEGER PRIMARY KEY REFERENCES ecos_entity(entity_id),
@@ -112,6 +124,7 @@ def main() -> int:
 
     S, T, D = "/species", "/species/taxonomy", "/species/delisting_info"
     P, I = "/species/fedreg_publication", "/species/speciesImage"
+    DOC = "/species/document"
 
     entity_rows = read_export(args.ecos / "entities.json", [
         (S, "id"), (S, "sid"), (S, "cn"), (S, "sn"), (S, "status_category"),
@@ -144,6 +157,16 @@ def main() -> int:
         if action_id is not None
     }
 
+    documents = sorted({
+        (eid, doc_type, qualifier, value(title), iso(date), link(title))
+        for eid, _sid, doc_type, qualifier, title, date in read_export(
+            args.ecos / "documents.json", [
+                (S, "id"), (S, "sid"), (DOC, "doc_type"), (DOC, "doc_type_qualifier"),
+                (DOC, "title"), (DOC, "doc_date"),
+            ])
+        if doc_type is not None
+    }, key=lambda d: (d[0], d[1], d[4] or ""))
+
     images = {}
     image_path = args.ecos / "images.json"
     if image_path.exists():
@@ -159,10 +182,11 @@ def main() -> int:
         con.executemany(f"INSERT INTO ecos_entity VALUES ({', '.join('?' * 20)})", entities)
         con.executemany(f"INSERT INTO ecos_action VALUES ({', '.join('?' * 10)})",
                         actions.values())
+        con.executemany("INSERT INTO ecos_document VALUES (?, ?, ?, ?, ?, ?)", documents)
         con.executemany("INSERT INTO ecos_image VALUES (?, ?, ?, ?, ?)", images.values())
     con.close()
     print(f"ecos_entity: {len(entities):,}   ecos_action: {len(actions):,}   "
-          f"ecos_image: {len(images):,}")
+          f"ecos_document: {len(documents):,}   ecos_image: {len(images):,}")
     return 0
 
 

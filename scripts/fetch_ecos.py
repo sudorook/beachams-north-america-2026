@@ -50,6 +50,13 @@ REQUESTS = [
         "/species/fedreg_publication@id,pub_id,pub_date,pub_page,pub_type,"
         "action_type,action_option,pub_title",  # `url` is marked not exportable
         sort="/species@id;/species/fedreg_publication@pub_date"), True),
+    # Five-year reviews, recovery plans and status assessments (title, date, link).
+    ("documents.json", export_url(
+        "/species@id,sid;"
+        "/species/document@doc_type,doc_type_qualifier,title,doc_date",
+        filter="/species/document@doc_type in ('Five Year Review','Recovery Plan',"
+               "'Species Status Assessment Reports')",
+        sort="/species@id"), True),
     # FWS photographs, with source and date.
     ("images.json", export_url(
         "/species@id,sid;"
