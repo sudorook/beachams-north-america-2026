@@ -23,16 +23,41 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASE = "https://ecos.fws.gov/ecp/pullreports/catalog/species/report/species"
 
-# (file name, URL, required). The export with no `columns` parameter returns
-# the report's default columns; the report-information request lists every
-# table and column the report offers, which is not documented anywhere else.
+def export_url(columns: str, **params: str) -> str:
+    query = {"format": "json", "limit": str(MAX_ROWS), "columns": columns, **params}
+    return BASE + "/export?" + urllib.parse.urlencode(query)
+
+
+# The server caps an export at this many rows (report_info.json, global.exportReportMaxResults).
+MAX_ROWS = 200000
+
+# (file name, URL, required). Table and column ids are those listed in
+# report_info.json, which is the only documentation of them.
 REQUESTS = [
+    # Every table and column the report offers.
+    ("report_info.json", BASE + ".json?pretty=true", True),
+    # The report's default columns, all entities (used by match_ecos.py).
     ("species_all.json", BASE + "/export?" + urllib.parse.urlencode(
-        {"format": "json", "limit": "100000"}), True),
-    ("species_listed.json", BASE + "/export?" + urllib.parse.urlencode(
-        {"format": "json", "limit": "100000",
-         "filter": "/species@status_category = 'Listed'"}), True),
-    ("report_info.json", BASE + ".json?pretty=true", False),
+        {"format": "json", "limit": str(MAX_ROWS)}), True),
+    # One row per listing entity, with identifiers, agency, taxonomy and delisting.
+    ("entities.json", export_url(
+        "/species@id,sid,cn,sn,status_category,status,alt_status,listing_date,agency,"
+        "dps,abbrev,desc,is_foreign,country,gn,species_last_updated;"
+        "/species/taxonomy@tsn,family,group,kingdom;"
+        "/species/delisting_info@delisting_date,delisting_reason",
+        sort="/species@id"), True),
+    # One row per Federal Register action per entity: the dated history of
+    # listings, reclassifications and delistings.
+    ("fedreg_actions.json", export_url(
+        "/species@id,sid;"
+        "/species/fedreg_publication@id,pub_id,pub_date,pub_page,pub_type,"
+        "action_type,action_option,pub_title,url",
+        sort="/species@id;/species/fedreg_publication@pub_date"), True),
+    # FWS photographs, with source and date.
+    ("images.json", export_url(
+        "/species@id,sid;"
+        "/species/speciesImage@image_title,image_date,image_citation,image_url",
+        sort="/species@id"), False),
 ]
 
 
@@ -63,7 +88,15 @@ def main() -> int:
         else:
             (args.out / name).write_bytes(body)
             entry["bytes"] = len(body)
-            print(f"saved  {name}: {len(body):,} bytes")
+            note = ""
+            if "/export?" in url:
+                rows = len(json.loads(body)["data"])
+                entry["rows"] = rows
+                note = f", {rows:,} rows"
+                if rows >= MAX_ROWS:
+                    note += "  WARNING: hit the row cap, result is truncated"
+                    failed_required |= required
+            print(f"saved  {name}: {len(body):,} bytes{note}")
         manifest.append(entry)
 
     (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
