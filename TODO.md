@@ -41,36 +41,24 @@
 5. Confirm from the Federal Register that the book's dates are publication
    dates where ECOS (effective dates) differs.
 
-6. Add a biological status measure, since ESA status is a legal category
-   that rarely changes: NatureServe rank, IUCN category, and the latest FWS
-   5-year review recommendation.
+6. ~~Code the Threats text into fixed categories.~~ `scripts/code_threats.py`.
 
-7. Code the Threats text into fixed categories (the six used by Leu et al.,
-   or the IUCN threat scheme).
+7. ~~Species images from Wikimedia Commons, with licence and author.~~
+   `scripts/fetch_images.py`.
 
-8. Figures:
+8. ~~Report.~~ `scripts/build_site.py` builds a static site with summary
+   figures, a species table, a page per account and a methods page.
 
-   - Outcome by taxon group, by threat category, and by years listed
-   - Timeline of delistings and reclassifications
-   - Share of today's list that was already listed in April 2000 (from ECOS
-     listing dates)
+9. Tabulate five-year review recommendations. ECOS links the review
+   documents but has no field for the recommendation, so this means reading
+   the latest review PDF for each entity.
 
-9. Species images for the report: use Wikimedia Commons where it has one, and
-   record the licence and author for attribution. Do not reuse the guide's
-   photographs, which are copyrighted.
+10. Later, in separate labelled columns only: NatureServe ranks and IUCN
+    categories.
 
-10. Report:
+## Scope decisions made
 
-   - Per-species table and aggregate results
-   - Extinctions in the cohort compared with Greenwald et al., including how
-     many were probably gone before listing
-   - How FWS makes listing and delisting decisions, and what that means for
-     reading the results. The list is not a sample of all species, so it
-     cannot give speciation, discovery or global extinction rates.
-
-## Scope decisions still open
-
-- The entries already delisted by 2000 (e.g. American Peregrine Falcon)
-- Species managed by NMFS rather than FWS (salmon, marine species)
-- Species listed only outside the U.S. (e.g. Northern Swift Fox in Canada)
-- Experimental populations and similarity-of-appearance listings
+- One row per listed entity; multi-population accounts are split.
+- Accounts not Endangered or Threatened in April 2000 are kept and labelled.
+- NMFS-managed species are included.
+- Redrawn listings are reported as restructured, outside the summary figures.
