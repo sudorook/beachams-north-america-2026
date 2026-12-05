@@ -1,0 +1,7 @@
+# Copyrighted source PDFs (132 MB); keep them local.
+/books/
+
+# Generated databases and downloads; rebuild with the scripts.
+/data/
+
+__pycache__/
