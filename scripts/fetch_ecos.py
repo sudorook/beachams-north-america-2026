@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Download a raw snapshot of the FWS ECOS species report.
+
+ECOS is the U.S. Fish and Wildlife Service database of record for Endangered
+Species Act listings, including species managed by NMFS. This saves the
+responses untouched under data/ecos/, with a manifest of what was fetched and
+when, so every later step works from a fixed, citable snapshot.
+
+Requires only the Python standard library.
+
+Usage: fetch_ecos.py [--out DIR]
+"""
+
+import argparse
+import json
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE = "https://ecos.fws.gov/ecp/pullreports/catalog/species/report/species"
+
+# (file name, URL, required). The export with no `columns` parameter returns
+# the report's default columns; the metadata request lists every column path
+# the report offers, which is not documented anywhere else.
+REQUESTS = [
+    ("species_all.json", BASE + "/export?" + urllib.parse.urlencode(
+        {"format": "json", "limit": "100000"}), True),
+    ("species_listed.json", BASE + "/export?" + urllib.parse.urlencode(
+        {"format": "json", "limit": "100000",
+         "filter": "/species@status_category = 'Listed'"}), True),
+    ("report_metadata.xml", BASE, False),
+    ("report_metadata.json", BASE + "?format=json", False),
+]
+
+
+def fetch(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "research-script"})
+    with urllib.request.urlopen(req, timeout=300) as resp:
+        return resp.read()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Download a raw ECOS species snapshot.")
+    ap.add_argument("--out", type=Path, default=ROOT / "data" / "ecos")
+    args = ap.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    manifest = []
+    failed_required = False
+    for name, url, required in REQUESTS:
+        entry = {"file": name, "url": url,
+                 "retrieved": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        try:
+            body = fetch(url)
+        except (urllib.error.URLError, TimeoutError) as exc:
+            entry["error"] = str(exc)
+            failed_required |= required
+            print(f"FAILED {name}: {exc}" + ("" if required else " (optional)"))
+        else:
+            (args.out / name).write_bytes(body)
+            entry["bytes"] = len(body)
+            print(f"saved  {name}: {len(body):,} bytes")
+        manifest.append(entry)
+
+    (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    return 1 if failed_required else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
